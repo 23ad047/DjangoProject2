@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>不動産投資条件の設定 - Die With Zero シミュレーター</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { background-color: #f8f9fa; }
+        .card { border: none; border-radius: 15px; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05); }
+        .chart-container { position: relative; height: 360px; width: 100%; }
+        .valuation-chart-container { position: relative; height: 410px; width: 100%; }
+        .area-guide-box {
+            margin-top: 12px;
+            padding: 12px 14px;
+            background-color: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            line-height: 1.65;
+        }
+        .area-guide-title {
+            font-weight: 700;
+            color: #1e293b;
+            margin-bottom: 6px;
+        }
+        .area-guide-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            color: #334155;
+        }
+        .area-guide-list li {
+            padding: 3px 8px;
+            border-radius: 6px;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+        .area-guide-list li.is-active {
+            background-color: #e0f2fe;
+            color: #0369a1;
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-md-10">
+            <!-- 設定カード -->
+            <div class="card mb-4">
+                <div class="card-body p-4">
+                    <h3 class="text-center fw-bold text-success mb-4">🏠 不動産投資条件の設定</h3>
+
+                    <form method="get" action="" id="realEstateForm">
+                        {% for key, value in request.GET.dict.items %}
+                            {% if key != 're_price' and key != 're_start_age' and key != 're_down_payment' and key != 're_loan_term' and key != 're_area' and key != 're_interest_rate' and key != 'accidents' and key != 're_apply' and key != 'investment_start_age' and key != 'investment_end_age' and key != 'monthly_investment' and key != 'nisa_yield' and key != 'exp_budget_phase1' and key != 'exp_budget_phase2' and key != 'exp_budget_phase3' %}
+                                <input type="hidden" name="{{ key }}" value="{{ value }}">
+                            {% endif %}
+                        {% endfor %}
+
+                        <!-- 金融投資関連のパラメータを確実に引き継ぐ -->
+                        <input type="hidden" name="investment_start_age" value="{{ request.GET.investment_start_age|default:'30' }}">
+                        <input type="hidden" name="investment_end_age" value="{{ request.GET.investment_end_age|default:'60' }}">
+                        <input type="hidden" name="monthly_investment" value="{{ request.GET.monthly_investment|default:'0.0' }}">
+                        <input type="hidden" name="nisa_yield" value="{{ request.GET.nisa_yield|default:'0.0' }}">
+
+                        <!-- 経験予算のパラメータを確実に引き継ぐ隠しフィールド -->
+                        <input type="hidden" name="exp_budget_phase1" value="{{ request.GET.exp_budget_phase1|default:'50' }}">
+                        <input type="hidden" name="exp_budget_phase2" value="{{ request.GET.exp_budget_phase2|default:'30' }}">
+                        <input type="hidden" name="exp_budget_phase3" value="{{ request.GET.exp_budget_phase3|default:'10' }}">
+
+                        <div class="row g-4 mb-4">
+                            <div class="col-12">
+                                <label for="re_area" class="form-label fw-bold text-secondary">📍 物件の投資エリア</label>
+                                <select class="form-select form-select-lg" id="re_area" name="re_area">
+                                    <option value="A" {% if invest_info.re_area == 'A' %}selected{% endif %}>A：都心・中核</option>
+                                    <option value="B" {% if invest_info.re_area == 'B' or not invest_info.re_area %}selected{% endif %}>B：主要都市</option>
+                                    <option value="C" {% if invest_info.re_area == 'C' %}selected{% endif %}>C：準主要</option>
+                                    <option value="D" {% if invest_info.re_area == 'D' %}selected{% endif %}>D：地方中核</option>
+                                    <option value="E" {% if invest_info.re_area == 'E' %}selected{% endif %}>E：地方</option>
+                                    <option value="F" {% if invest_info.re_area == 'F' %}selected{% endif %}>F：過疎</option>
+                                </select>
+
+                                <div id="re-area-guide-box" class="area-guide-box">
+                                    <div class="area-guide-title">初心者向け 入力の目安</div>
+                                    <ul id="re-area-guide-list" class="area-guide-list">
+                                        <li data-area="A">A（都心・中核）：物件価格 700〜1,500万円</li>
+                                        <li data-area="B">B（主要都市）：物件価格 600〜1,200万円</li>
+                                        <li data-area="C">C（準主要）：物件価格 450〜900万円</li>
+                                        <li data-area="D">D（地方中核）：物件価格 350〜800万円</li>
+                                        <li data-area="E">E（地方）：物件価格 250〜650万円</li>
+                                        <li data-area="F">F（過疎）：物件価格 150〜400万円</li>
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="re_price" class="form-label fw-bold text-secondary">物件価格（万円）</label>
+                                <input type="number" step="1" class="form-control form-control-lg" id="re_price" name="re_price"
+                                       value="{{ invest_info.re_price|default:'0' }}" min="0" required>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="re_start_age" class="form-label fw-bold text-secondary">投資開始年齢</label>
+                                <input type="number" class="form-control form-control-lg" id="re_start_age" name="re_start_age"
+                                       value="{{ invest_info.re_start_age|default:'35' }}" min="0" max="100" required>
+                            </div>
+
+                            <div class="col-12">
+                                <label for="re_loan_term" class="form-label fw-bold text-secondary">ローン期間（年）</label>
+                                <input type="number" class="form-control form-control-lg" id="re_loan_term" name="re_loan_term"
+                                       value="{{ invest_info.re_loan_term|default:'30' }}" min="1" max="50" required>
+                            </div>
+                        </div>
+
+                        <div class="d-flex gap-3">
+                            <button type="submit" id="submitBtn" class="btn btn-success btn-lg w-50 fw-bold py-2 shadow-sm">
+                                設定を適用して試算する 🔄
+                            </button>
+                            <a href="{% url 'dashboard' %}" id="toDashboardBtn" class="btn btn-outline-primary btn-lg w-50 fw-bold py-2">
+                                🌟 設定を保持してダッシュボードへ戻る ➡️
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- 結果表示サマリーカード（総手取り額＆グラフ） -->
+            <div class="card mb-4">
+                <div class="card-header bg-secondary text-white fw-bold">
+                    📊 不動産投資 試算結果サマリー（モンテカルロ 5,000回試行 / エリア{{ invest_info.re_area }}{% if area_label %}：{{ area_label }}{% endif %}）
+                </div>
+                <div class="card-body p-4">
+                    <div class="row text-center mb-4 justify-content-center">
+                        <div class="col-md-6">
+                            <div class="p-3 bg-light rounded">
+                                <span class="text-muted small fw-bold">不動産投資による総手取り額（ネット収支・中央値）</span>
+                                <h4 class="text-success fw-bold mt-1">{{ total_real_estate_net_cashflow }} 万円</h4>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h6 class="fw-bold mb-3">🏦 金融資産残高の推移（5,000回モンテカルロ分布：上位10%・中央値・下位10%）</h6>
+                    <div class="chart-container">
+                        <canvas id="realEstateAssetChart"></canvas>
+                    </div>
+
+                    <hr class="my-4">
+
+                    <h6 class="fw-bold mb-3">💴 年ごとの不動産手取り額（実質CF・万円 / 5,000回モンテカルロ分布）</h6>
+                    <div class="chart-container">
+                        <canvas id="realEstateAnnualCfChart"></canvas>
+                    </div>
+
+                    <hr class="my-4">
+
+                    <h6 class="fw-bold mb-3">📈 不動産投資の総手取り額推移（累積実質CF・万円 / 5,000回モンテカルロ分布）</h6>
+                    <div class="chart-container">
+                        <canvas id="realEstateCumulativeCfChart"></canvas>
+                    </div>
+
+                    <hr class="my-4">
+
+                    <h6 class="fw-bold mb-2">🏢 物件価格・ローン残債（金利2%固定）・不動産純資産額の推移（万円）</h6>
+                    <p class="text-muted small mb-3">
+                        色＝指標（緑：物件価格 / 赤：ローン残債 / 青：不動産純資産額）、線種＝下落率（細破線：低 / 実線：中・標準 / 長破線：高）
+                    </p>
+                    <div class="valuation-chart-container">
+                        <canvas id="realEstateValuationChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const LINE_LEGEND_CONFIG = {
+        position: 'bottom',
+        labels: {
+            usePointStyle: true,
+            pointStyle: 'line',
+            boxWidth: 36,
+            boxHeight: 10,
+            padding: 14,
+            font: {
+                size: 12
+            }
+        }
+    };
+
+    function syncAccidentsToForm(form, urlParams) {
+        if (!form) return;
+        form.querySelectorAll('input[type="hidden"][name="accidents"]').forEach(el => el.remove());
+        urlParams.getAll('accidents').forEach(acc => {
+            if (acc) {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'accidents';
+                input.value = acc;
+                form.appendChild(input);
+            }
+        });
+    }
+
+    function updateAreaGuideHighlight() {
+        const areaSelect = document.getElementById('re_area');
+        const guideItems = document.querySelectorAll('#re-area-guide-list li');
+        if (!areaSelect || !guideItems.length) return;
+
+        const selectedArea = areaSelect.value;
+        guideItems.forEach((item) => {
+            item.classList.toggle('is-active', item.dataset.area === selectedArea);
+        });
+    }
+
+    document.addEventListener("DOMContentLoaded", function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const form = document.getElementById('realEstateForm');
+        const areaSelect = document.getElementById('re_area');
+
+        updateAreaGuideHighlight();
+        if (areaSelect) {
+            areaSelect.addEventListener('change', updateAreaGuideHighlight);
+        }
+
+        syncAccidentsToForm(form, urlParams);
+
+        if (form) {
+            form.addEventListener('submit', function() {
+                syncAccidentsToForm(form, urlParams);
+            });
+        }
+
+        const toDashboardBtn = document.getElementById('toDashboardBtn');
+        if (toDashboardBtn && form) {
+            toDashboardBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                syncAccidentsToForm(form, urlParams);
+
+                const formData = new FormData(form);
+                const params = new URLSearchParams();
+
+                for (let pair of formData.entries()) {
+                    if (pair[0] === 're_apply') continue;
+                    if (pair[1] !== '') {
+                        params.append(pair[0], pair[1]);
+                    }
+                }
+                params.set('re_apply', '1');
+
+                window.location.href = this.getAttribute('href') + '?' + params.toString();
+            });
+        }
+    });
+
+    const ages = {{ ages|safe }};
+    const assets = {{ assets|safe }};
+    const mcP10 = {{ mc_p10|default:"[]"|safe }};
+    const mcP50 = {{ mc_p50|default:"[]"|safe }};
+    const mcP90 = {{ mc_p90|default:"[]"|safe }};
+    const reCfP10 = {{ re_cf_p10|default:"[]"|safe }};
+    const reCfP50 = {{ re_cf_p50|default:"[]"|safe }};
+    const reCfP90 = {{ re_cf_p90|default:"[]"|safe }};
+    const cumReCfP10 = {{ cum_re_cf_p10|default:"[]"|safe }};
+    const cumReCfP50 = {{ cum_re_cf_p50|default:"[]"|safe }};
+    const cumReCfP90 = {{ cum_re_cf_p90|default:"[]"|safe }};
+    const propertyPrices = {{ property_prices|default:"[]"|safe }};
+    const propertyPricesLowDrop = {{ property_prices_low_drop|default:"[]"|safe }};
+    const propertyPricesMidDrop = {{ property_prices_mid_drop|default:"[]"|safe }};
+    const propertyPricesHighDrop = {{ property_prices_high_drop|default:"[]"|safe }};
+    const priceDropRatesPct = {{ price_drop_rates_pct|default:'{"low":0.8,"mid":1.5,"high":2.8}'|safe }};
+    const loanBalance = {{ loan_balance|default:"[]"|safe }};
+    const loanBalP50 = {{ loan_bal_p50|default:"[]"|safe }};
+    const reEquityLowDrop = {{ re_equity_low_drop|default:"[]"|safe }};
+    const reEquityMidDrop = {{ re_equity_mid_drop|default:"[]"|safe }};
+    const reEquityHighDrop = {{ re_equity_high_drop|default:"[]"|safe }};
+    const reEquityP50 = {{ re_equity_p50|default:"[]"|safe }};
+    const prevAssets = {{ prev_assets|safe }};
+    const currLabel = "{{ curr_label }}";
+    const prevLabel = "{{ prev_label }}";
+    const hasPrevious = {{ has_previous|lower }};
+
+    const assetDatasets = [];
+
+    if (hasPrevious && Array.isArray(prevAssets) && prevAssets.length > 0) {
+        assetDatasets.push({
+            label: '前回 ' + prevLabel,
+            data: prevAssets,
+            borderColor: 'rgba(108, 117, 125, 0.95)',
+            backgroundColor: 'rgba(108, 117, 125, 0.10)',
+            borderWidth: 2.5,
+            borderDash: [6, 6],
+            pointRadius: 0,
+            fill: false,
+            tension: 0.1
+        });
+    }
+
+    if (Array.isArray(mcP90) && mcP90.length > 0) {
+        assetDatasets.push({
+            label: '5,000回 上位10%（90%tile）',
+            data: mcP90,
+            borderColor: 'rgba(25, 135, 84, 0.85)',
+            backgroundColor: 'rgba(25, 135, 84, 0.08)',
+            borderWidth: 2,
+            borderDash: [5, 5],
+            pointRadius: 0,
+            fill: false,
+            tension: 0.1
+        });
+    }
+
+    if (Array.isArray(mcP50) && mcP50.length > 0) {
+        assetDatasets.push({
+            label: hasPrevious ? ('今回 中央値 ' + currLabel) : ('5,000回 中央値（50%tile）'),
+            data: mcP50,
+            borderColor: 'rgba(13, 110, 253, 1)',
+            backgroundColor: 'rgba(13, 110, 253, 0.12)',
+            borderWidth: 3,
+            pointRadius: 0,
+            fill: false,
+            tension: 0.1
+        });
+    } else {
+        assetDatasets.push({
+            label: hasPrevious ? ('今回 ' + currLabel) : ('金融資産残高（万円）'),
+            data: assets,
+            borderColor: 'rgba(25, 135, 84, 1)',
+            backgroundColor: 'rgba(25, 135, 84, 0.1)',
+            borderWidth: 3,
+            pointRadius: 0,
+            fill: true,
+            tension: 0.1
+        });
+    }
+
+    if (Array.isArray(mcP10) && mcP10.length > 0) {
+        assetDatasets.push({
+            label: '5,000回 下位10%（10%tile）',
+            data: mcP10,
+            borderColor: 'rgba(220, 53, 69, 0.85)',
+            backgroundColor: 'rgba(220, 53, 69, 0.08)',
+            borderWidth: 2,
+            borderDash: [5, 5],
+            pointRadius: 0,
+            fill: false,
+            tension: 0.1
+        });
+    }
+
+    const ctx = document.getElementById('realEstateAssetChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: ages,
+            datasets: assetDatasets
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+                mode: 'index',
+                intersect: false
+            },
+            plugins: {
+                legend: LINE_LEGEND_CONFIG
+            },
+            scales: {
+                x: { title: { display: true, text: '年齢' } },
+                y: { title: { display: true, text: '資産（万円）' }, min: 0 }
+            }
+        }
+    });
+
+    const cfCtx = document.getElementById('realEstateAnnualCfChart').getContext('2d');
+    new Chart(cfCtx, {
+        type: 'line',
+        data: {
+            labels: ages,
+            datasets: [
+                {
+                    label: '5,000回 上位10%（90%tile）',
+                    data: reCfP90,
+                    borderColor: 'rgba(25, 135, 84, 0.85)',
+                    backgroundColor: 'rgba(25, 135, 84, 0.10)',
+                    borderWidth: 2,
+                    borderDash: [5, 5],
+                    pointRadius: 0,
+                    fill: '+1',
+                    tension: 0.1
+                },
+                {
+                    label: '5,000回 中央値（50%tile）',
+                    data: reCfP50,
+                    borderColor: 'rgba(13, 110, 253, 1)',
+                    backgroundColor: 'rgba(13, 110, 253, 0.12)',
+                    borderWidth: 3,
+                    pointRadius: 0,
+                    fill: false,
+                    tension: 0.1
+                },
+                {
+                    label: '5,000回 下位10%（10%tile）',
+                    data: reCfP10,
+                    borderColor: 'rgba(220, 53, 69, 0.85)',
+                    backgroundColor: 'rgba(220, 53, 69, 0.08)',
+                    borderWidth: 2,
+                    borderDash: [5, 5],
+                    pointRadius: 0,
+                    fill: false,
+                    tension: 0.1
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+                mode: 'index',
+                intersect: false
+            },
+            plugins: {
+                legend: LINE_LEGEND_CONFIG
+            },
+            scales: {
+                x: { title: { display: true, text: '年齢' } },
+                y: { title: { display: true, text: '年間手取り額（万円）' } }
+            }
+        }
+    });
+
+    const cumCfCtx = document.getElementById('realEstateCumulativeCfChart').getContext('2d');
+    new Chart(cumCfCtx, {
+        type: 'line',
+        data: {
+            labels: ages,
+            datasets: [
+                {
+                    label: '5,000回 上位10%（90%tile）',
+                    data: cumReCfP90,
+                    borderColor: 'rgba(25, 135, 84, 0.85)',
+                    backgroundColor: 'rgba(25, 135, 84, 0.10)',
+                    borderWidth: 2,
+                    borderDash: [5, 5],
+                    pointRadius: 0,
+                    fill: '+1',
+                    tension: 0.1
+                },
+                {
+                    label: '5,000回 中央値（50%tile）',
+                    data: cumReCfP50,
+                    borderColor: 'rgba(13, 110, 253, 1)',
+                    backgroundColor: 'rgba(13, 110, 253, 0.12)',
+                    borderWidth: 3,
+                    pointRadius: 0,
+                    fill: false,
+                    tension: 0.1
+                },
+                {
+                    label: '5,000回 下位10%（10%tile）',
+                    data: cumReCfP10,
+                    borderColor: 'rgba(220, 53, 69, 0.85)',
+                    backgroundColor: 'rgba(220, 53, 69, 0.08)',
+                    borderWidth: 2,
+                    borderDash: [5, 5],
+                    pointRadius: 0,
+                    fill: false,
+                    tension: 0.1
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+                mode: 'index',
+                intersect: false
+            },
+            plugins: {
+                legend: LINE_LEGEND_CONFIG
+            },
+            scales: {
+                x: { title: { display: true, text: '年齢' } },
+                y: { title: { display: true, text: '総手取り額・累積（万円）' } }
+            }
+        }
+    });
+
+    const propLowData = (Array.isArray(propertyPricesLowDrop) && propertyPricesLowDrop.length > 0)
+        ? propertyPricesLowDrop : propertyPrices;
+    const propMidData = (Array.isArray(propertyPricesMidDrop) && propertyPricesMidDrop.length > 0)
+        ? propertyPricesMidDrop : propertyPrices;
+    const propHighData = (Array.isArray(propertyPricesHighDrop) && propertyPricesHighDrop.length > 0)
+        ? propertyPricesHighDrop : propertyPrices;
+
+    const fixedLoanData = (Array.isArray(loanBalance) && loanBalance.length > 0)
+        ? loanBalance : loanBalP50;
+
+    const eqLowData = (Array.isArray(reEquityLowDrop) && reEquityLowDrop.length > 0)
+        ? reEquityLowDrop : reEquityP50;
+    const eqMidData = (Array.isArray(reEquityMidDrop) && reEquityMidDrop.length > 0)
+        ? reEquityMidDrop : reEquityP50;
+    const eqHighData = (Array.isArray(reEquityHighDrop) && reEquityHighDrop.length > 0)
+        ? reEquityHighDrop : reEquityP50;
+
+    const COLOR_PRICE = 'rgba(25, 135, 84, 1)';
+    const COLOR_PRICE_SOFT = 'rgba(25, 135, 84, 0.75)';
+    const COLOR_LOAN = 'rgba(220, 53, 69, 1)';
+    const COLOR_EQUITY = 'rgba(13, 110, 253, 1)';
+    const COLOR_EQUITY_SOFT = 'rgba(13, 110, 253, 0.75)';
+
+    const DASH_LOW = [2, 4];
+    const DASH_MID = [];
+    const DASH_HIGH = [10, 4];
+
+    const valCtx = document.getElementById('realEstateValuationChart').getContext('2d');
+    new Chart(valCtx, {
+        type: 'line',
+        data: {
+            labels: ages,
+            datasets: [
+                {
+                    label: `[物件価格] 下落率 低（${priceDropRatesPct.low}%・細破線）`,
+                    data: propLowData,
+                    borderColor: COLOR_PRICE_SOFT,
+                    backgroundColor: COLOR_PRICE_SOFT,
+                    borderWidth: 2.2,
+                    borderDash: DASH_LOW,
+                    pointRadius: 0,
+                    fill: false,
+                    tension: 0.1
+                },
+                {
+                    label: `[物件価格] 下落率 中（${priceDropRatesPct.mid}%・実線）`,
+                    data: propMidData,
+                    borderColor: COLOR_PRICE,
+                    backgroundColor: COLOR_PRICE,
+                    borderWidth: 3,
+                    borderDash: DASH_MID,
+                    pointRadius: 0,
+                    fill: false,
+                    tension: 0.1
+                },
+                {
+                    label: `[物件価格] 下落率 高（${priceDropRatesPct.high}%・長破線）`,
+                    data: propHighData,
+                    borderColor: COLOR_PRICE_SOFT,
+                    backgroundColor: COLOR_PRICE_SOFT,
+                    borderWidth: 2.2,
+                    borderDash: DASH_HIGH,
+                    pointRadius: 0,
+                    fill: false,
+                    tension: 0.1
+                },
+                {
+                    label: '[ローン残債] 金利2.0%固定（実線）',
+                    data: fixedLoanData,
+                    borderColor: COLOR_LOAN,
+                    backgroundColor: COLOR_LOAN,
+                    borderWidth: 3,
+                    borderDash: DASH_MID,
+                    pointRadius: 0,
+                    fill: false,
+                    tension: 0.1
+                },
+                {
+                    label: `[純資産額] 下落率 低（${priceDropRatesPct.low}%・細破線）`,
+                    data: eqLowData,
+                    borderColor: COLOR_EQUITY_SOFT,
+                    backgroundColor: COLOR_EQUITY_SOFT,
+                    borderWidth: 2.2,
+                    borderDash: DASH_LOW,
+                    pointRadius: 0,
+                    fill: false,
+                    tension: 0.1
+                },
+                {
+                    label: `[純資産額] 下落率 中（${priceDropRatesPct.mid}%・実線）`,
+                    data: eqMidData,
+                    borderColor: COLOR_EQUITY,
+                    backgroundColor: COLOR_EQUITY,
+                    borderWidth: 3,
+                    borderDash: DASH_MID,
+                    pointRadius: 0,
+                    fill: false,
+                    tension: 0.1
+                },
+                {
+                    label: `[純資産額] 下落率 高（${priceDropRatesPct.high}%・長破線）`,
+                    data: eqHighData,
+                    borderColor: COLOR_EQUITY_SOFT,
+                    backgroundColor: COLOR_EQUITY_SOFT,
+                    borderWidth: 2.2,
+                    borderDash: DASH_HIGH,
+                    pointRadius: 0,
+                    fill: false,
+                    tension: 0.1
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+                mode: 'index',
+                intersect: false
+            },
+            plugins: {
+                legend: LINE_LEGEND_CONFIG
+            },
+            scales: {
+                x: { title: { display: true, text: '年齢' } },
+                y: { title: { display: true, text: '金額（万円）' } }
+            }
+        }
+    });
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

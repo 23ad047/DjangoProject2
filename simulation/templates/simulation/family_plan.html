@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <title>家族計画設定 - Die With Zero</title>
+    <script>
+        function getDefaultChildBirthAge() {
+            const marriageAgeInput = document.getElementById('id_user_marriage_age');
+            const parsed = marriageAgeInput ? parseInt(marriageAgeInput.value, 10) : NaN;
+            if (!isNaN(parsed) && parsed > 0) {
+                return parsed;
+            }
+            return {{ base_info.current_age|default:30 }};
+        }
+
+        function toggleMarriageFields() {
+            const status = document.getElementById('id_marriage_status').value;
+            const fields = document.getElementById('marriage_fields');
+            fields.style.display = (status === 'MARRIED') ? 'block' : 'none';
+            if (status === 'MARRIED') { toggleSpouseIncomeField(); }
+        }
+
+        function toggleSpouseIncomeField() {
+            const jobType = document.getElementById('id_spouse_job_type').value;
+            const incomeField = document.getElementById('spouse_income_field');
+            incomeField.style.display = (jobType === 'EMPLOYEE') ? 'block' : 'none';
+        }
+
+        // 子どもの人数分、誕生時年齢と中学・高校・大学の区分入力欄を動的に生成する
+        function generateChildAgeFields() {
+            const countInput = document.getElementById('id_child_count');
+            const count = Math.max(0, Math.min(5, parseInt(countInput ? countInput.value : 0, 10) || 0));
+            const childFieldsArea = document.getElementById('child_fields_area');
+            const childOuterContainer = document.getElementById('child_outer_container');
+
+            childOuterContainer.style.display = (count > 0) ? 'block' : 'none';
+
+            // 既存の入力値と手動編集フラグを退避
+            const prevValues = {};
+            const userEditedFlags = {};
+            childFieldsArea.querySelectorAll('input, select').forEach(el => {
+                prevValues[el.name] = el.value;
+                if (el.dataset.userEdited === 'true') {
+                    userEditedFlags[el.name] = true;
+                }
+            });
+
+            const defaultBirthAge = getDefaultChildBirthAge();
+
+            childFieldsArea.innerHTML = '';
+
+            for (let i = 1; i <= count; i++) {
+                const birthName = `child_birth_age_${i}`;
+                const jhsName = `child_jhs_${i}`;
+                const hsName = `child_hs_${i}`;
+                const univName = `child_univ_${i}`;
+
+                const isUserEdited = !!userEditedFlags[birthName];
+                const birthVal = (isUserEdited && prevValues[birthName] !== undefined && prevValues[birthName] !== '')
+                    ? prevValues[birthName]
+                    : defaultBirthAge;
+                const jhsVal = prevValues[jhsName] || 'PUBLIC';
+                const hsVal = prevValues[hsName] || 'PUBLIC';
+                const univVal = prevValues[univName] || 'NATIONAL';
+
+                const div = document.createElement('div');
+                div.className = 'card p-3 mb-3 bg-white border';
+                div.innerHTML = `
+                    <h6 class="fw-bold text-primary mb-2">👶 第${i}子の設定</h6>
+                    <div class="row g-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-dark">${i}人目の誕生時のあなたの年齢</label>
+                            <input type="number" name="${birthName}" value="${birthVal}" min="18" max="100"
+                                   class="form-control form-control-sm child-birth-age-input"
+                                   data-user-edited="${isUserEdited ? 'true' : 'false'}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-dark">13〜15歳（中学校）</label>
+                            <select name="${jhsName}" class="form-select form-select-sm">
+                                <option value="PUBLIC" ${jhsVal === 'PUBLIC' ? 'selected' : ''}>公立（54.2万円/年）</option>
+                                <option value="PRIVATE" ${jhsVal === 'PRIVATE' ? 'selected' : ''}>私立（156.0万円/年）</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-dark">16〜18歳（高校）</label>
+                            <select name="${hsName}" class="form-select form-select-sm">
+                                <option value="PUBLIC" ${hsVal === 'PUBLIC' ? 'selected' : ''}>公立（59.8万円/年）</option>
+                                <option value="PRIVATE" ${hsVal === 'PRIVATE' ? 'selected' : ''}>私立（103.0万円/年）</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-dark">19〜22歳（大学）</label>
+                            <select name="${univName}" class="form-select form-select-sm">
+                                <option value="NATIONAL" ${univVal === 'NATIONAL' ? 'selected' : ''}>国立（19歳:81.8万 / 20〜22歳:53.6万）</option>
+                                <option value="PRIVATE" ${univVal === 'PRIVATE' ? 'selected' : ''}>私立（19歳:136.5万 / 20〜22歳:112.4万）</option>
+                            </select>
+                        </div>
+                    </div>
+                `;
+                childFieldsArea.appendChild(div);
+
+                const birthInput = div.querySelector('.child-birth-age-input');
+                birthInput.addEventListener('input', function () {
+                    this.dataset.userEdited = 'true';
+                });
+            }
+        }
+
+        // 結婚時の年齢が変更されたとき、未手動編集の子ども誕生年齢を自動更新する
+        function syncChildBirthAgeWithMarriageAge() {
+            const newDefaultAge = getDefaultChildBirthAge();
+            document.querySelectorAll('.child-birth-age-input').forEach(input => {
+                if (input.dataset.userEdited !== 'true') {
+                    input.value = newDefaultAge;
+                }
+            });
+        }
+
+        window.onload = function() {
+            toggleMarriageFields();
+            generateChildAgeFields();
+
+            const countEl = document.getElementById('id_child_count');
+            if (countEl) {
+                countEl.addEventListener('input', generateChildAgeFields);
+            }
+
+            const marriageAgeEl = document.getElementById('id_user_marriage_age');
+            if (marriageAgeEl) {
+                marriageAgeEl.addEventListener('input', syncChildBirthAgeWithMarriageAge);
+            }
+        }
+    </script>
+</head>
+<body class="bg-light">
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-md-6">
+                <div class="card shadow-sm p-4 bg-white">
+                    <h3 class="text-center mb-4 fw-bold text-dark">ステップ2: 家族計画を立てる</h3>
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label class="form-label fw-bold small text-secondary">{{ form.marriage_status.label }}</label>
+                            {{ form.marriage_status }}
+                        </div>
+
+                        <div id="marriage_fields" class="p-3 bg-light rounded mb-3" style="display:none; border-left: 4px solid #36A2EB;">
+                            <div class="mb-2">
+                                <label class="form-label fw-bold small text-secondary">{{ form.user_marriage_age.label }}</label>
+                                {{ form.user_marriage_age }}
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label fw-bold small text-secondary">{{ form.spouse_job_type.label }}</label>
+                                {{ form.spouse_job_type }}
+                            </div>
+                            <div id="spouse_income_field" class="mt-2">
+                                <label class="form-label fw-bold small text-secondary">{{ form.spouse_income.label }}</label>
+                                {{ form.spouse_income }}
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold small text-secondary">{{ form.child_count.label }}</label>
+                            {{ form.child_count }}
+                        </div>
+
+                        <div id="child_outer_container" class="p-3 bg-light rounded mb-3" style="display:none; border-left: 4px solid #FF6384;">
+                            <div id="child_fields_area" class="mt-1"></div>
+                        </div>
+
+                        <div class="d-flex gap-2 mt-4">
+                            <a href="{% url 'step1' %}" class="btn btn-outline-secondary w-50">⬅ 戻る</a>
+                            <button type="submit" class="btn btn-primary w-50">分析結果へ進む ➔</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

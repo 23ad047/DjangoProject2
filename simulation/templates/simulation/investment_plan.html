@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>金融投資プラン設定 - Die With Zero シミュレーター</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { background-color: #f8f9fa; }
+        .card { border: none; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+        .chart-container { position: relative; height: 320px; width: 100%; }
+    </style>
+</head>
+<body>
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-md-10">
+            <div class="card mb-4">
+                <div class="card-header bg-primary text-white fw-bold py-3">
+                    💰 金融投資シミュレーション・設定
+                </div>
+                <div class="card-body p-4">
+                    <!-- 設定フォーム -->
+                    <form method="get" action="" id="investmentForm">
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold">積立開始年齢</label>
+                                <input type="number" class="form-control" name="investment_start_age" value="{{ invest_info.investment_start_age|default:'30' }}">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold">積立終了年齢</label>
+                                <input type="number" class="form-control" name="investment_end_age" value="{{ invest_info.investment_end_age|default:'60' }}">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold">毎月の積立額 (万円)</label>
+                                <input type="number" step="0.1" class="form-control" name="monthly_investment" value="{{ invest_info.monthly_investment|default:'0.0' }}">
+                            </div>
+                        </div>
+
+                        <!-- 選択中のアクシデント設定を維持するための隠しフィールド -->
+                        {% for acc in request.GET.getlist.accidents %}
+                            <input type="hidden" name="accidents" value="{{ acc }}">
+                        {% endfor %}
+
+                        <!-- 他のセクション（不動産や保険など）のパラメータを維持するための隠しフィールド -->
+                        <input type="hidden" name="re_price" value="{{ invest_info.re_price|default:'0' }}">
+                        <input type="hidden" name="re_start_age" value="{{ invest_info.re_start_age|default:'35' }}">
+                        <input type="hidden" name="re_down_payment" value="{{ invest_info.re_down_payment|default:'0' }}">
+                        <input type="hidden" name="re_loan_term" value="{{ invest_info.re_loan_term|default:'30' }}">
+                        <input type="hidden" name="re_area" value="{{ invest_info.re_area|default:'B' }}">
+
+                        <input type="hidden" name="has_life_ins" value="{{ request.GET.has_life_ins|default:'false' }}">
+                        <input type="hidden" name="life_ins_plan" value="{{ request.GET.life_ins_plan|default:'TERM' }}">
+                        <input type="hidden" name="life_ins_start_age" value="{{ request.GET.life_ins_start_age|default:'25' }}">
+                        <input type="hidden" name="has_medical_ins" value="{{ request.GET.has_medical_ins|default:'false' }}">
+                        <input type="hidden" name="medical_ins_plan" value="{{ request.GET.medical_ins_plan|default:'WHOLE' }}">
+                        <input type="hidden" name="medical_ins_start_age" value="{{ request.GET.medical_ins_start_age|default:'25' }}">
+                        <input type="hidden" name="has_disability_ins" value="{{ request.GET.has_disability_ins|default:'false' }}">
+                        <input type="hidden" name="disability_ins_start_age" value="{{ request.GET.disability_ins_start_age|default:'25' }}">
+
+                        <input type="hidden" name="exp_budget_phase1" value="{{ request.GET.exp_budget_phase1|default:'50' }}">
+                        <input type="hidden" name="exp_budget_phase2" value="{{ request.GET.exp_budget_phase2|default:'30' }}">
+                        <input type="hidden" name="exp_budget_phase3" value="{{ request.GET.exp_budget_phase3|default:'10' }}">
+
+                        <div class="d-flex gap-3 mt-4">
+                            <button type="submit" id="submitBtn" class="btn btn-primary fw-bold px-4">設定を適用して試算する 🔄</button>
+                            <a href="{% url 'dashboard' %}" id="toDashboardBtn" class="btn btn-success fw-bold px-4">
+                                🌟 設定を保持してダッシュボードへ戻る ➡️
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- 結果表示カード -->
+            <div class="card mb-4">
+                <div class="card-header bg-secondary text-white fw-bold">
+                    📊 試算結果サマリー（過去実績利回り5,000回モンテカルロ試算）
+                </div>
+                <div class="card-body">
+                    <div class="row text-center mb-4 g-3">
+                        <div class="col-md-3">
+                            <div class="p-3 bg-light rounded h-100">
+                                <span class="text-muted small fw-bold">総投資額（元本）</span>
+                                <h4 class="text-dark fw-bold mt-1">{{ total_invested_principal }} 万円</h4>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="p-3 bg-light rounded h-100">
+                                <span class="text-muted small fw-bold">最終総利益（上位10%）</span>
+                                <h4 class="text-success fw-bold mt-1" id="top10FinalCumProfit">- 万円</h4>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="p-3 bg-light rounded h-100">
+                                <span class="text-muted small fw-bold">最終総利益（中央値）</span>
+                                <h4 class="text-primary fw-bold mt-1" id="medianFinalCumProfit">- 万円</h4>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="p-3 bg-light rounded h-100 border border-danger-subtle">
+                                <span class="text-muted small fw-bold">最終総利益（下位10%）</span>
+                                <h4 class="text-danger fw-bold mt-1" id="bottom10FinalCumProfit">- 万円</h4>
+                                <div id="bottom10NegativeSummary" class="mt-2 small"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- グラフ1：金融資産残高の推移 -->
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold mb-0">🏦 金融資産残高の推移（各年齢時点の上位10%・中央値・下位10%）</h6>
+                        <span class="badge bg-info text-dark">5,000回ランダム利回り抽選</span>
+                    </div>
+                    <p class="text-muted small mb-3">
+                        各年齢時点の5,000試行分布から算出した上位10%・中央値・下位10%の金融資産残高の推移です（ダッシュボードへは中央値を反映）。
+                    </p>
+                    <div class="chart-container mb-5">
+                        <canvas id="investmentAssetChart"></canvas>
+                    </div>
+
+                    <hr class="my-4">
+
+                    <!-- グラフ2（二段分割）：年間ごとの総利益（累計運用損益）の推移 -->
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold mb-0">💰 年間ごとの総利益の推移（各年齢時点の上位10%・中央値・下位10%）</h6>
+                        <span class="badge bg-light text-dark border">累計ベース・二段表示</span>
+                    </div>
+                    <p class="text-muted small mb-3">
+                        各年齢時点の5,000試行分布における累計運用損益の上位10%・中央値・下位10%を、積立期間と積立終了翌年〜100歳までの二段に分けて表示しています。下位10%が0万円を下回る（マイナス）区間は赤色で強調しています。
+                    </p>
+
+                    <!-- 上段：積立開始年齢〜積立終了年齢 -->
+                    <div class="mb-4">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                            <div class="fw-bold small text-secondary" id="stage1Title">
+                                ① 積立期間（{{ invest_info.investment_start_age|default:'30' }}歳 〜 {{ invest_info.investment_end_age|default:'60' }}歳）
+                            </div>
+                            <div id="stage1NegBadge" class="small"></div>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="cumProfitStage1Chart"></canvas>
+                        </div>
+                    </div>
+
+                    <hr class="my-4">
+
+                    <!-- 下段：積立終了の次の年〜100歳 -->
+                    <div>
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                            <div class="fw-bold small text-secondary" id="stage2Title">
+                                ② 積立終了翌年〜100歳
+                            </div>
+                            <div id="stage2NegBadge" class="small"></div>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="cumProfitStage2Chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const ages = {{ ages|safe }};
+    const mcP10 = {{ mc_p10|default:"[]"|safe }};
+    const mcP50 = {{ mc_p50|default:"[]"|safe }};
+    const mcP90 = {{ mc_p90|default:"[]"|safe }};
+
+    const cumProfitP10 = {{ cum_profit_p10|default:"[]"|safe }};
+    const cumProfitP50 = {{ cum_profit_p50|default:"[]"|safe }};
+    const cumProfitP90 = {{ cum_profit_p90|default:"[]"|safe }};
+
+    const prevAssets = {{ prev_assets|safe }};
+    const prevLabel = "{{ prev_label }}";
+    const hasPrevious = {{ has_previous|lower }};
+
+    const LINE_LEGEND_CONFIG = {
+        position: 'bottom',
+        labels: {
+            usePointStyle: true,
+            pointStyle: 'line',
+            boxWidth: 36,
+            boxHeight: 10,
+            padding: 14,
+            font: {
+                size: 12
+            }
+        }
+    };
+
+    function formatYenMan(val) {
+        const num = Number(val);
+        if (Number.isNaN(num)) return '- 万円';
+        return (Number.isInteger(num) ? num.toLocaleString() : num.toFixed(1)) + ' 万円';
+    }
+
+    const top10FinalEl = document.getElementById('top10FinalCumProfit');
+    if (top10FinalEl && Array.isArray(cumProfitP90) && cumProfitP90.length > 0) {
+        top10FinalEl.textContent = formatYenMan(cumProfitP90[cumProfitP90.length - 1]);
+    }
+
+    const medianFinalEl = document.getElementById('medianFinalCumProfit');
+    if (medianFinalEl && Array.isArray(cumProfitP50) && cumProfitP50.length > 0) {
+        medianFinalEl.textContent = formatYenMan(cumProfitP50[cumProfitP50.length - 1]);
+    }
+
+    const bottom10FinalEl = document.getElementById('bottom10FinalCumProfit');
+    if (bottom10FinalEl && Array.isArray(cumProfitP10) && cumProfitP10.length > 0) {
+        bottom10FinalEl.textContent = formatYenMan(cumProfitP10[cumProfitP10.length - 1]);
+    }
+
+    function analyzeNegativeSeries(labelList, valList) {
+        const negAges = [];
+        let minVal = 0;
+        let minAge = null;
+
+        for (let i = 0; i < labelList.length; i++) {
+            const v = Number(valList[i]);
+            if (!Number.isNaN(v) && v < 0) {
+                negAges.push(labelList[i]);
+                if (v < minVal) {
+                    minVal = v;
+                    minAge = labelList[i];
+                }
+            }
+        }
+        return {
+            hasNegative: negAges.length > 0,
+            startAge: negAges.length > 0 ? negAges[0] : null,
+            endAge: negAges.length > 0 ? negAges[negAges.length - 1] : null,
+            count: negAges.length,
+            minVal: minVal,
+            minAge: minAge
+        };
+    }
+
+    const bottom10NegSummaryEl = document.getElementById('bottom10NegativeSummary');
+    if (bottom10NegSummaryEl && Array.isArray(cumProfitP10) && cumProfitP10.length > 0) {
+        const overallNeg = analyzeNegativeSeries(ages, cumProfitP10);
+        if (overallNeg.hasNegative) {
+            const minFormatted = Number.isInteger(overallNeg.minVal)
+                ? overallNeg.minVal.toLocaleString()
+                : Number(overallNeg.minVal).toFixed(1);
+            bottom10NegSummaryEl.innerHTML =
+                `<span class="badge bg-danger-subtle text-danger border border-danger-subtle text-wrap">` +
+                `マイナス期間: ${overallNeg.startAge}〜${overallNeg.endAge}歳（最大 ${minFormatted}万円 / ${overallNeg.minAge}歳）` +
+                `</span>`;
+        } else {
+            bottom10NegSummaryEl.innerHTML =
+                `<span class="badge bg-success-subtle text-success border border-success-subtle">` +
+                `全期間マイナスなし` +
+                `</span>`;
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const accidents = urlParams.getAll('accidents');
+        const form = document.getElementById('investmentForm');
+
+        if (accidents.length > 0) {
+            accidents.forEach(acc => {
+                const existing = form.querySelector(`input[type="hidden"][name="accidents"][value="${acc}"]`);
+                if (!existing) {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'accidents';
+                    input.value = acc;
+                    form.appendChild(input);
+                }
+            });
+        }
+
+        form.addEventListener('submit', function() {
+            urlParams.getAll('accidents').forEach(acc => {
+                const existing = form.querySelector(`input[type="hidden"][name="accidents"][value="${acc}"]`);
+                if (!existing) {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'accidents';
+                    input.value = acc;
+                    form.appendChild(input);
+                }
+            });
+        });
+
+        document.getElementById('toDashboardBtn').addEventListener('click', function(e) {
+            e.preventDefault();
+            const formData = new FormData(form);
+            const params = new URLSearchParams();
+            for (let pair of formData.entries()) {
+                params.append(pair[0], pair[1]);
+            }
+            if (Array.isArray(mcP50) && mcP50.length > 0) {
+                params.set('mc_apply', '1');
+                params.set('mc_p50', JSON.stringify(mcP50));
+            }
+            window.location.href = this.getAttribute('href') + '?' + params.toString();
+        });
+    });
+
+    function buildChartOptions(yAxisLabel, beginAtZero) {
+        const yConfig = {
+            title: { display: true, text: yAxisLabel },
+            grid: {
+                color: function(context) {
+                    return context.tick && context.tick.value === 0
+                        ? 'rgba(30, 41, 59, 0.75)'
+                        : 'rgba(0, 0, 0, 0.08)';
+                },
+                lineWidth: function(context) {
+                    return context.tick && context.tick.value === 0 ? 2 : 1;
+                }
+            }
+        };
+        if (beginAtZero) {
+            yConfig.min = 0;
+        }
+        return {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+                mode: 'index',
+                axis: 'x',
+                intersect: false
+            },
+            plugins: {
+                legend: LINE_LEGEND_CONFIG,
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            const val = context.parsed.y;
+                            if (val === null || val === undefined || Number.isNaN(Number(val))) {
+                                return null;
+                            }
+                            const num = Number(val);
+                            const formatted = Number.isInteger(num) ? num.toLocaleString() : num.toFixed(1);
+                            const negTag = (context.datasetIndex === 2 && num < 0) ? ' [マイナス]' : '';
+                            return context.dataset.label + ': ' + formatted + ' 万円' + negTag;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { title: { display: true, text: '年齢' } },
+                y: yConfig
+            }
+        };
+    }
+
+    const assetDatasets = [];
+    if (hasPrevious && prevAssets.length > 0) {
+        assetDatasets.push({
+            label: '前回 ' + prevLabel,
+            data: prevAssets,
+            borderColor: 'rgba(108, 117, 125, 0.75)',
+            borderWidth: 2,
+            borderDash: [6, 6],
+            pointRadius: 0,
+            fill: false,
+            tension: 0.15
+        });
+    }
+    if (mcP90.length > 0) {
+        assetDatasets.push({
+            label: '上位10%（好調ケース）',
+            data: mcP90,
+            borderColor: 'rgba(25, 135, 84, 0.95)',
+            borderWidth: 2,
+            pointRadius: 0,
+            fill: false,
+            tension: 0.15
+        });
+    }
+    if (mcP50.length > 0) {
+        assetDatasets.push({
+            label: '中央値（標準ケース・ダッシュボード反映）',
+            data: mcP50,
+            borderColor: 'rgba(13, 110, 253, 1)',
+            borderWidth: 3,
+            pointRadius: 0,
+            fill: false,
+            tension: 0.15
+        });
+    }
+    if (mcP10.length > 0) {
+        assetDatasets.push({
+            label: '下位10%（不調ケース）',
+            data: mcP10,
+            borderColor: 'rgba(220, 53, 69, 0.9)',
+            borderWidth: 2,
+            pointRadius: 0,
+            fill: false,
+            tension: 0.15
+        });
+    }
+
+    new Chart(document.getElementById('investmentAssetChart').getContext('2d'), {
+        type: 'line',
+        data: { labels: ages, datasets: assetDatasets },
+        options: buildChartOptions('資産（万円）', true)
+    });
+
+    const invStartAge = parseInt("{{ invest_info.investment_start_age|default:'30' }}", 10);
+    const invEndAge = parseInt("{{ invest_info.investment_end_age|default:'60' }}", 10);
+    const postStartAge = invEndAge + 1;
+
+    const stage1TitleEl = document.getElementById('stage1Title');
+    if (stage1TitleEl) {
+        stage1TitleEl.textContent = `① 積立期間（${invStartAge}歳 〜 ${invEndAge}歳）`;
+    }
+
+    const stage2TitleEl = document.getElementById('stage2Title');
+    if (stage2TitleEl) {
+        stage2TitleEl.textContent = postStartAge <= 100
+            ? `② 積立終了翌年〜100歳（${postStartAge}歳 〜 100歳）`
+            : '② 積立終了翌年〜100歳（対象期間なし）';
+    }
+
+    function sliceCumulativeSeries(minAge, maxAge) {
+        const indices = [];
+        for (let i = 0; i < ages.length; i++) {
+            if (ages[i] >= minAge && ages[i] <= maxAge) {
+                indices.push(i);
+            }
+        }
+        return {
+            labels: indices.map(i => ages[i]),
+            p90: indices.map(i => cumProfitP90[i] ?? null),
+            p50: indices.map(i => cumProfitP50[i] ?? null),
+            p10: indices.map(i => cumProfitP10[i] ?? null),
+        };
+    }
+
+    function updateStageNegativeBadge(badgeId, sliced) {
+        const badgeEl = document.getElementById(badgeId);
+        if (!badgeEl) return;
+        const neg = analyzeNegativeSeries(sliced.labels, sliced.p10);
+        if (neg.hasNegative) {
+            const minFormatted = Number.isInteger(neg.minVal)
+                ? neg.minVal.toLocaleString()
+                : Number(neg.minVal).toFixed(1);
+            badgeEl.innerHTML =
+                `<span class="badge bg-danger-subtle text-danger border border-danger-subtle">` +
+                `下位10% マイナス区間: ${neg.startAge}〜${neg.endAge}歳（最小 ${minFormatted}万円 / ${neg.minAge}歳）` +
+                `</span>`;
+        } else {
+            badgeEl.innerHTML =
+                `<span class="badge bg-light text-secondary border">この区間の下位10%はマイナスなし</span>`;
+        }
+    }
+
+    function renderCumulativeStageChart(canvasId, badgeId, sliced) {
+        updateStageNegativeBadge(badgeId, sliced);
+
+        const canvas = document.getElementById(canvasId);
+        if (!canvas) return;
+
+        const datasets = [];
+        if (sliced.p90.some(v => v !== null)) {
+            datasets.push({
+                label: '上位10%（好調ケース）',
+                data: sliced.p90,
+                borderColor: 'rgba(25, 135, 84, 0.95)',
+                borderWidth: 2,
+                pointRadius: 0,
+                pointHoverRadius: 5,
+                pointHitRadius: 14,
+                fill: false,
+                tension: 0.15
+            });
+        }
+        if (sliced.p50.some(v => v !== null)) {
+            datasets.push({
+                label: '中央値（標準ケース）',
+                data: sliced.p50,
+                borderColor: 'rgba(13, 110, 253, 1)',
+                borderWidth: 3,
+                pointRadius: 0,
+                pointHoverRadius: 5,
+                pointHitRadius: 14,
+                fill: false,
+                tension: 0.15
+            });
+        }
+        if (sliced.p10.some(v => v !== null)) {
+            datasets.push({
+                label: '下位10%（不調ケース）',
+                data: sliced.p10,
+                borderColor: 'rgba(220, 53, 69, 0.95)',
+                borderWidth: 2.5,
+                pointRadius: 0,
+                pointHoverRadius: 6,
+                pointHitRadius: 14,
+                fill: {
+                    target: { value: 0 },
+                    above: 'transparent',
+                    below: 'rgba(220, 53, 69, 0.18)'
+                },
+                tension: 0.15
+            });
+        }
+
+        new Chart(canvas.getContext('2d'), {
+            type: 'line',
+            data: { labels: sliced.labels, datasets: datasets },
+            options: buildChartOptions('累計総利益（万円）', false)
+        });
+    }
+
+    renderCumulativeStageChart('cumProfitStage1Chart', 'stage1NegBadge', sliceCumulativeSeries(invStartAge, invEndAge));
+    renderCumulativeStageChart('cumProfitStage2Chart', 'stage2NegBadge', sliceCumulativeSeries(postStartAge, 100));
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

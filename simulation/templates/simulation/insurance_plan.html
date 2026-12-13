@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>保険プラン設定 - Die With Zero シミュレーター</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; }
+        .card { border: none; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    </style>
+</head>
+<body>
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header bg-secondary text-white fw-bold py-3">
+                    🛡️ 保険プランの詳細設定
+                </div>
+                <div class="card-body p-4">
+                    <form id="insuranceForm" method="get" action="{% url 'dashboard' %}">
+
+                        <!-- 既存パラメータ（経験予算やアクシデント等も含む）をすべて引き継ぐためのコンテナ -->
+                        <div id="hiddenInputs"></div>
+
+                        <!-- 1. 生命保険 -->
+                        <div class="card mb-3 border p-3">
+                            <div class="form-check form-switch mb-2">
+                                <input class="form-check-input" type="checkbox" id="has_life_ins_check" value="true">
+                                <label class="form-check-label fw-bold" for="has_life_ins_check">生命保険に加入する（家族計画により保障額 500万 or 1500万 自動適用）</label>
+                            </div>
+                            <div class="small text-muted mb-2">
+                                保障期間：<span id="life_coverage_period" class="fw-bold text-dark">65歳まで</span> ／
+                                払込期間：<span class="fw-bold text-dark">65歳まで</span>
+                            </div>
+                            <div id="life_ins_container" class="mt-2 p-3 bg-light rounded" style="display: none;">
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold text-secondary">プラン種類</label>
+                                    <select class="form-select" name="life_ins_plan" id="life_ins_plan">
+                                        <option value="TERM">定期保険（保障期間：65歳まで / 払込期間：65歳まで）</option>
+                                        <option value="WHOLE">終身保険（保障期間：一生涯 / 払込期間：65歳まで）</option>
+                                    </select>
+                                </div>
+                                <div class="mb-0">
+                                    <label class="form-label small fw-bold text-secondary">加入時の年齢</label>
+                                    <input type="number" class="form-control" name="life_ins_start_age" value="25">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 2. 医療保険（終身医療保険のみ） -->
+                        <div class="card mb-3 border p-3">
+                            <div class="form-check form-switch mb-2">
+                                <input class="form-check-input" type="checkbox" id="has_medical_ins_check" value="true">
+                                <label class="form-check-label fw-bold" for="has_medical_ins_check">医療保険に加入する</label>
+                            </div>
+                            <div class="small text-muted mb-2">
+                                保障期間：<span class="fw-bold text-dark">一生涯</span> ／
+                                払込期間：<span class="fw-bold text-dark">65歳まで</span>
+                            </div>
+                            <div id="medical_ins_container" class="mt-2 p-3 bg-light rounded" style="display: none;">
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold text-secondary">プラン種類</label>
+                                    <div class="form-control bg-light">終身医療保険（保障期間：一生涯 / 払込期間：65歳まで）</div>
+                                    <input type="hidden" name="medical_ins_plan" value="WHOLE">
+                                </div>
+                                <div class="mb-0">
+                                    <label class="form-label small fw-bold text-secondary">加入時の年齢</label>
+                                    <input type="number" class="form-control" name="medical_ins_start_age" value="25">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 3. 就業不能保険 -->
+                        <div class="card mb-3 border p-3">
+                            <div class="form-check form-switch mb-2">
+                                <input class="form-check-input" type="checkbox" id="has_disability_ins_check" value="true">
+                                <label class="form-check-label fw-bold" for="has_disability_ins_check">就業不能保険に加入する</label>
+                            </div>
+                            <div class="small text-muted mb-2">
+                                保障期間：<span class="fw-bold text-dark">65歳まで</span> ／
+                                払込期間：<span class="fw-bold text-dark">65歳まで</span>
+                            </div>
+                            <div id="disability_ins_container" class="mt-2 p-3 bg-light rounded" style="display: none;">
+                                <div class="mb-0">
+                                    <label class="form-label small fw-bold text-secondary">加入時の年齢</label>
+                                    <input type="number" class="form-control" name="disability_ins_start_age" value="25">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- サーバー送信用の隠しフィールド -->
+                        <input type="hidden" name="has_life_ins" id="has_life_ins" value="false">
+                        <input type="hidden" name="has_medical_ins" id="has_medical_ins" value="false">
+                        <input type="hidden" name="has_disability_ins" id="has_disability_ins" value="false">
+
+                        <div class="d-grid gap-2 mt-4">
+                            <button type="submit" class="btn btn-secondary btn-lg fw-bold">設定を反映してダッシュボードへ戻る 🔄</button>
+                            <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">キャンセルして戻る</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const hiddenContainer = document.getElementById('hiddenInputs');
+
+    // すべてのパラメータ（アクシデントや経験予算なども含む）を隠しフィールドとして引き継ぐ
+    urlParams.forEach((val, key) => {
+        if (!['has_life_ins', 'life_ins_plan', 'life_ins_start_age', 'has_medical_ins', 'medical_ins_plan', 'medical_ins_start_age', 'has_disability_ins', 'disability_ins_start_age'].includes(key)) {
+            urlParams.getAll(key).forEach(v => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = key;
+                input.value = v;
+                hiddenContainer.appendChild(input);
+            });
+        }
+    });
+
+    function initToggle(checkId, hiddenId, containerId) {
+        const check = document.getElementById(checkId);
+        const hidden = document.getElementById(hiddenId);
+        const container = document.getElementById(containerId);
+
+        const isChecked = urlParams.get(hiddenId) === 'true';
+        check.checked = isChecked;
+        hidden.value = isChecked ? 'true' : 'false';
+        if (isChecked) {
+            container.style.display = 'block';
+        }
+
+        check.addEventListener('change', function() {
+            if (this.checked) {
+                hidden.value = 'true';
+                container.style.display = 'block';
+            } else {
+                hidden.value = 'false';
+                container.style.display = 'none';
+            }
+        });
+    }
+
+    initToggle('has_life_ins_check', 'has_life_ins', 'life_ins_container');
+    initToggle('has_medical_ins_check', 'has_medical_ins', 'medical_ins_container');
+    initToggle('has_disability_ins_check', 'has_disability_ins', 'disability_ins_container');
+
+    const lifePlanSelect = document.getElementById('life_ins_plan');
+    const lifeCoveragePeriod = document.getElementById('life_coverage_period');
+
+    function updateLifeCoveragePeriod() {
+        if (!lifePlanSelect || !lifeCoveragePeriod) return;
+        lifeCoveragePeriod.textContent = (lifePlanSelect.value === 'WHOLE') ? '一生涯' : '65歳まで';
+    }
+
+    if (urlParams.get('life_ins_plan')) lifePlanSelect.value = urlParams.get('life_ins_plan');
+    if (urlParams.get('life_ins_start_age')) document.querySelector('[name="life_ins_start_age"]').value = urlParams.get('life_ins_start_age');
+    if (urlParams.get('medical_ins_start_age')) document.querySelector('[name="medical_ins_start_age"]').value = urlParams.get('medical_ins_start_age');
+    if (urlParams.get('disability_ins_start_age')) document.querySelector('[name="disability_ins_start_age"]').value = urlParams.get('disability_ins_start_age');
+
+    lifePlanSelect.addEventListener('change', updateLifeCoveragePeriod);
+    updateLifeCoveragePeriod();
+});
+</script>
+</body>
+</html>

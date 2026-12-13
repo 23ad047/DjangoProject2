@@ -1,0 +1,12 @@
+# Python / Django
+__pycache__/
+*.py[cod]
+*.sqlite3
+db.sqlite3
+staticfiles/
+.env
+
+# 仮想環境・IDE
+.venv/
+venv/
+.idea/

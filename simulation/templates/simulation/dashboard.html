@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ダッシュボード - Die With Zero シミュレーター</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .sidebar {
+            background-color: #ffffff;
+            border-right: 1px solid #dee2e6;
+            padding: 20px;
+            min-height: 100vh;
+            position: sticky;
+            top: 0;
+            z-index: 1020;
+        }
+        .main-content {
+            padding: 30px;
+        }
+        .card {
+            border: none;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            margin-bottom: 25px;
+        }
+        .card-header {
+            background-color: #ffffff;
+            border-bottom: 1px solid #f1f1f1;
+            font-weight: bold;
+        }
+        .chart-container {
+            position: relative;
+            height: 350px;
+            width: 100%;
+        }
+        .x-small {
+            font-size: 0.75rem;
+        }
+
+        /* 教養娯楽費カード & 右側ホバーツールチップ */
+        .exp-budget-card {
+            position: relative;
+        }
+        .exp-help-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background-color: #d1fae5;
+            color: #065f46;
+            font-size: 0.72rem;
+            font-weight: 700;
+            cursor: help;
+            margin-left: 4px;
+        }
+        .exp-tooltip-box {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: calc(100% + 16px);
+            width: 340px;
+            z-index: 1300;
+            padding: 16px 18px;
+            background-color: #1e293b;
+            color: #f8fafc;
+            border-radius: 12px;
+            box-shadow: 0 14px 32px rgba(15, 23, 42, 0.28);
+            font-size: 0.85rem;
+            line-height: 1.7;
+            pointer-events: none;
+        }
+        .exp-tooltip-box::before {
+            content: "";
+            position: absolute;
+            top: 24px;
+            left: -8px;
+            border-width: 8px 8px 8px 0;
+            border-style: solid;
+            border-color: transparent #1e293b transparent transparent;
+        }
+        .exp-budget-card:hover .exp-tooltip-box,
+        .exp-budget-card:focus-within .exp-tooltip-box {
+            display: block;
+        }
+        .exp-tooltip-title {
+            font-weight: 700;
+            font-size: 0.95rem;
+            color: #34d399;
+            margin-bottom: 6px;
+        }
+        @media (max-width: 767.98px) {
+            .sidebar {
+                position: static;
+                min-height: auto;
+            }
+            .exp-tooltip-box {
+                position: static;
+                width: 100%;
+                margin-top: 10px;
+            }
+            .exp-tooltip-box::before {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container-fluid">
+    <div class="row">
+        <!-- コントロールパネル（左側サイドバー） -->
+        <div class="col-md-3 sidebar">
+            <h4 class="fw-bold mb-4 text-primary text-center">📊 シミュレーション設定</h4>
+
+            <form method="get" action="" id="simulationForm">
+
+                <!-- 1. 資産形成・投資シミュレーションセクション -->
+                <div class="card mb-3 border-primary shadow-sm">
+                    <div class="card-body">
+                        <h6 class="fw-bold text-primary mb-3">📈 資産を増やす設定</h6>
+
+                        <!-- 金融投資の設定バッジ -->
+                        <div class="mb-2">
+                            <span class="badge {% if invest_info.monthly_investment > 0 %}bg-success{% else %}bg-secondary{% endif %} w-100 p-2">
+                                金融積立: {{ invest_info.monthly_investment }} 万円/月（{{ invest_info.investment_start_age }}〜{{ invest_info.investment_end_age }}歳）
+                            </span>
+                        </div>
+
+                        <!-- 不動産投資の設定バッジ（物件価格 ＆ エリア表示） -->
+                        <div class="mb-3 d-flex gap-1">
+                            <span class="badge {% if invest_info.re_price > 0 %}bg-success{% else %}bg-secondary{% endif %} w-50 p-2">
+                                物件: {{ invest_info.re_price }} 万円
+                            </span>
+                            <span class="badge {% if invest_info.re_price > 0 %}bg-info text-dark{% else %}bg-secondary{% endif %} w-50 p-2">
+                                エリア: エリア{{ invest_info.re_area }}
+                            </span>
+                        </div>
+
+                        <!-- 選択ボタン（金融 or 不動産） -->
+                        <div class="d-grid gap-2">
+                            <a href="{% url 'investment_plan' %}" id="toInvestmentBtn" class="btn btn-outline-primary fw-bold py-2 shadow-sm">
+                                💰 金融投資を設定する ➡️
+                            </a>
+                            <a href="{% url 'real_estate_plan' %}" id="toRealEstateBtn" class="btn btn-outline-success fw-bold py-2 shadow-sm">
+                                🏠 不動産投資を設定する ➡️
+                            </a>
+                        </div>
+
+                        <!-- 隠しフィールド（設定保持・頭金なし） -->
+                        <input type="hidden" name="investment_start_age" value="{{ invest_info.investment_start_age }}">
+                        <input type="hidden" name="investment_end_age" value="{{ invest_info.investment_end_age }}">
+                        <input type="hidden" name="monthly_investment" value="{{ invest_info.monthly_investment }}">
+                        <input type="hidden" name="nisa_yield" value="{{ invest_info.nisa_yield }}">
+                        <input type="hidden" name="mc_p50" id="mcP50Input" value="">
+
+                        <input type="hidden" name="re_price" value="{{ invest_info.re_price }}">
+                        <input type="hidden" name="re_start_age" value="{{ invest_info.re_start_age }}">
+                        <input type="hidden" name="re_loan_term" value="{{ invest_info.re_loan_term }}">
+                        <input type="hidden" name="re_area" value="{{ invest_info.re_area }}">
+                        <input type="hidden" name="re_interest_rate" value="{{ request.GET.re_interest_rate|default:'2.5' }}">
+                    </div>
+                </div>
+
+                <!-- 2. 保険・リスク管理セクション（日本語表記対応） -->
+                <div class="card mb-3 border-secondary shadow-sm">
+                    <div class="card-body">
+                        <h6 class="fw-bold text-secondary mb-3">🛡️ 保険・リスク管理</h6>
+
+                        <!-- 保険の設定バッジ（実際の計算月額と日本語プランを表示） -->
+                        <div class="mb-3 d-flex flex-column gap-1">
+                            <span class="badge {% if insurance_info.has_life_ins == 'true' %}bg-success{% else %}bg-secondary{% endif %} p-2 text-start">
+                                生命保険: {% if insurance_info.has_life_ins == 'true' %}{{ calc_life_monthly }} 円/月 ({% if insurance_info.life_ins_plan == 'WHOLE' %}終身保険{% else %}定期保険{% endif %}/加入{{ insurance_info.life_ins_start_age }}歳){% else %}未加入{% endif %}
+                            </span>
+                            <span class="badge {% if insurance_info.has_medical_ins == 'true' %}bg-success{% else %}bg-secondary{% endif %} p-2 text-start">
+                                医療保険: {% if insurance_info.has_medical_ins == 'true' %}{{ calc_med_monthly }} 円/月 (終身保険/加入{{ insurance_info.medical_ins_start_age }}歳){% else %}未加入{% endif %}
+                            </span>
+                            <span class="badge {% if insurance_info.has_disability_ins == 'true' %}bg-success{% else %}bg-secondary{% endif %} p-2 text-start">
+                                就業不能保険: {% if insurance_info.has_disability_ins == 'true' %}{{ calc_dis_monthly }} 円/月 (加入{{ insurance_info.disability_ins_start_age }}歳){% else %}未加入{% endif %}
+                            </span>
+                        </div>
+
+                        <!-- 選択ボタン -->
+                        <div class="d-grid">
+                            <a href="{% url 'insurance_plan' %}" id="toInsuranceBtn" class="btn btn-outline-secondary fw-bold py-2 shadow-sm">
+                                🛡️ 保険の詳細を設定する ➡️
+                            </a>
+                        </div>
+
+                        <!-- 隠しフィールド（設定保持） -->
+                        <input type="hidden" name="has_life_ins" value="{{ request.GET.has_life_ins|default:'false' }}">
+                        <input type="hidden" name="life_ins_plan" value="{{ request.GET.life_ins_plan|default:'TERM' }}">
+                        <input type="hidden" name="life_ins_start_age" value="{{ request.GET.life_ins_start_age|default:'25' }}">
+
+                        <input type="hidden" name="has_medical_ins" value="{{ request.GET.has_medical_ins|default:'false' }}">
+                        <input type="hidden" name="medical_ins_plan" value="WHOLE">
+                        <input type="hidden" name="medical_ins_start_age" value="{{ request.GET.medical_ins_start_age|default:'25' }}">
+
+                        <input type="hidden" name="has_disability_ins" value="{{ request.GET.has_disability_ins|default:'false' }}">
+                        <input type="hidden" name="disability_ins_start_age" value="{{ request.GET.disability_ins_start_age|default:'25' }}">
+                    </div>
+                </div>
+
+                <!-- 3. 万が一のリスク（アクシデント）設定セクション -->
+                <div class="card mb-3 border-warning shadow-sm">
+                    <div class="card-header bg-warning text-dark fw-bold">
+                        ⚠️ 万が一のリスク（アクシデント）
+                    </div>
+                    <div class="card-body p-3">
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" name="accidents" value="ACCIDENT_DEATH_50" id="accident1">
+                            <label class="form-check-label x-small fw-bold text-dark" for="accident1">
+                                アクシデント１：50歳の時に死亡し葬儀代発生
+                            </label>
+                        </div>
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" name="accidents" value="ACCIDENT_CANCER_45" id="accident2">
+                            <label class="form-check-label x-small fw-bold text-dark" for="accident2">
+                                アクシデント２：45歳で癌に罹患し3年間就業不能に
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="accidents" value="ACCIDENT_DISABILITY_40" id="accident3">
+                            <label class="form-check-label x-small fw-bold text-dark" for="accident3">
+                                アクシデント３：40歳で就業不能になり生涯就業不可能に
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. 教養娯楽費セクション（世帯構成・年齢条件に応じた3区分/4区分・右側に解説表示） -->
+                <div class="card mb-4 exp-budget-card" tabindex="0">
+                    <div class="card-body p-3">
+                        <h6 class="fw-bold text-success mb-2 d-flex align-items-center justify-content-between">
+                            <span>🎯 年齢区分別の年間教養娯楽費</span>
+                            <span class="exp-help-badge" title="教養娯楽費とは？">?</span>
+                        </h6>
+                        <p class="x-small text-muted mb-3">※カーソルを当てると右側に「教養娯楽費とは？」の説明を表示</p>
+
+                        {% if exp_phase_items %}
+                            {% for item in exp_phase_items %}
+                                <div class="mb-2">
+                                    <label for="id_{{ item.field_name }}" class="form-label x-small fw-bold text-secondary mb-1">
+                                        {{ item.label }}
+                                    </label>
+                                    <div class="input-group input-group-sm">
+                                        <input type="number" step="1" min="0"
+                                               class="form-control"
+                                               id="id_{{ item.field_name }}"
+                                               name="{{ item.field_name }}"
+                                               value="{{ item.value }}" required>
+                                        <span class="input-group-text">万円</span>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="mb-2">
+                                <label class="form-label x-small fw-bold text-secondary">仕事開始年齢〜39歳</label>
+                                {{ form.exp_budget_phase1 }}
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label x-small fw-bold text-secondary">40歳〜退職前年</label>
+                                {{ form.exp_budget_phase2 }}
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label x-small fw-bold text-secondary">退職年齢〜生涯</label>
+                                {{ form.exp_budget_phase3 }}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- 教養娯楽費ブロックの右側に表示される説明テキスト -->
+                    <div class="exp-tooltip-box" role="tooltip">
+                        <div class="exp-tooltip-title">教養娯楽費とは？</div>
+                        <div>
+                            旅行や趣味、友人との交流など、人生を豊かにする経験に使うためのお金です。<br>
+                            若いうちに経験することで、その思い出を長い人生の中で楽しむことができます。年齢を重ねると体力や行動範囲の変化によって経験できることが限られるため、早い時期に経験へお金を使うほど、多くのポイントを獲得できる仕組みになっています。
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 計算実行ボタン -->
+                <button type="submit" class="btn btn-primary w-100 fw-bold shadow-sm py-2">
+                    数値を反映して再計算 🔄
+                </button>
+            </form>
+
+            <div class="d-flex gap-2 mt-3">
+                <a href="{% url 'family_plan' %}?{{ request.GET.urlencode }}" class="btn btn-outline-secondary w-50 btn-sm">⬅ 家族計画へ</a>
+                <a href="{% url 'step1' %}" class="btn btn-outline-secondary w-50 btn-sm">⬅ 最初へ</a>
+            </div>
+        </div>
+
+        <!-- メインコンテンツエリア -->
+        <div class="col-md-9 main-content">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="fw-bold text-dark m-0">🌟 人生シミュレーション結果</h2>
+            </div>
+
+            <!-- 最初の設定・家族計画（コンパクト表示） -->
+            <div class="card mb-3">
+                <div class="card-body py-2 px-3">
+                    <div class="d-flex flex-wrap align-items-center gap-2 small">
+                        <span class="fw-bold text-secondary me-1">📋 基本・家族設定:</span>
+
+                        <span class="badge bg-light text-dark border fw-normal py-1 px-2">
+                            就労 {{ base_info.current_age }}〜{{ base_info.retire_age }}歳
+                        </span>
+
+                        <span class="badge bg-light text-dark border fw-normal py-1 px-2">
+                            年収 {{ base_info.current_income|floatformat:0 }}万({{ base_info.current_age }}歳)→{{ base_info.peak_income|floatformat:0 }}万({{ base_info.peak_age }}歳)→{{ base_info.retire_income|floatformat:0 }}万
+                        </span>
+
+                        <span class="badge bg-light text-dark border fw-normal py-1 px-2">
+                            {% if family_info.marriage_status == 'MARRIED' %}
+                                結婚({{ family_info.user_marriage_age }}歳)
+                            {% else %}
+                                独身
+                            {% endif %}
+                        </span>
+
+                        {% if family_info.marriage_status == 'MARRIED' %}
+                            <span class="badge bg-light text-dark border fw-normal py-1 px-2">
+                                {% if family_info.spouse_job_type == 'EMPLOYEE' %}
+                                    配偶者 {{ family_info.spouse_income|floatformat:0 }}万
+                                {% else %}
+                                    配偶者 専業(0万)
+                                {% endif %}
+                            </span>
+                        {% endif %}
+
+                        <span class="badge bg-light text-dark border fw-normal py-1 px-2">
+                            子 {% if children_summary %}{{ children_summary|length }}{% else %}{{ family_info.child_count|default:0 }}{% endif %}人
+                        </span>
+
+                        {% for ch in children_summary %}
+                            <span class="badge bg-white text-secondary border fw-normal py-1 px-2 x-small">
+                                第{{ ch.index }}子 {{ ch.birth_age }}歳({{ ch.jhs_label }}/{{ ch.hs_label }}/{{ ch.univ_label }})
+                            </span>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- 選択中のアクシデントに対する医療費・保険保障額の表示 -->
+            {% if accident_coverage_details %}
+            <div class="card mb-3 border-warning">
+                <div class="card-header bg-warning-subtle text-dark py-2 px-3 small fw-bold">
+                    ⚠️ 選択中のアクシデントによる医療費・保険保障額
+                </div>
+                <div class="card-body py-2 px-3">
+                    <div class="row g-2">
+                        {% for detail in accident_coverage_details %}
+                        <div class="col-md-12">
+                            <div class="p-2 rounded bg-light border d-flex flex-column gap-1">
+                                <div class="d-flex align-items-center justify-content-between">
+                                    <span class="fw-bold small text-dark">{{ detail.title }}</span>
+                                    {% if detail.has_insurance %}
+                                        <span class="badge bg-success">保険保障あり</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">該当保険未加入</span>
+                                    {% endif %}
+                                </div>
+                                <ul class="mb-0 ps-3 small text-secondary">
+                                    {% for item in detail.items %}
+                                        <li>{{ item }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="card">
+                <div class="card-header">
+                    🏦 1. 金融資産残高の推移{% if show_re_mc %}（5,000回モンテカルロ分布：上位10%・中央値・下位10%）{% endif %}
+                </div>
+                <div class="card-body">
+                    <div class="chart-container">
+                        <canvas id="assetChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">❤️ 2. 思い出ポイント（単年ポイント × 累積ポイント）</div>
+                <div class="card-body">
+                    <div class="chart-container">
+                        <canvas id="experienceChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">📈 3. 生涯総収入の推移（世帯合計・退職金・年金含む）</div>
+                <div class="card-body">
+                    <div class="chart-container">
+                        <canvas id="incomeChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">💸 4. 年間支出の内訳（積み上げグラフ）× 年間収入推移（折れ線）</div>
+                <div class="card-body">
+                    <div class="chart-container">
+                        <canvas id="spendingChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- パラメータ状態の保持と復元を制御するスクリプト -->
+<script>
+    const activeExpFieldNames = new Set([
+        {% for item in exp_phase_items %}
+            "{{ item.field_name }}"{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    ]);
+
+    function isIgnoredOrInactiveExpField(key) {
+        if (key === 'mc_p50' || key === 'mc_apply' || key === 're_apply') {
+            return true;
+        }
+        if (/^exp_budget_phase\d+$/.test(key) && activeExpFieldNames.size > 0 && !activeExpFieldNames.has(key)) {
+            return true;
+        }
+        return false;
+    }
+
+    function buildCleanFormParams(form) {
+        const formData = new FormData(form);
+        const params = new URLSearchParams();
+        for (let pair of formData.entries()) {
+            if (isIgnoredOrInactiveExpField(pair[0])) continue;
+            if (pair[1]) {
+                params.append(pair[0], pair[1]);
+            }
+        }
+        return params;
+    }
+
+    document.addEventListener("DOMContentLoaded", function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const form = document.getElementById('simulationForm');
+        const mcP50Input = document.getElementById('mcP50Input');
+
+        urlParams.forEach((value, key) => {
+            if (isIgnoredOrInactiveExpField(key)) return;
+            if (key !== 'accidents' && value !== null && value !== '') {
+                const elements = document.getElementsByName(key);
+                if (elements.length > 0) {
+                    const element = elements[0];
+                    if (element.type === 'checkbox' || element.type === 'radio') {
+                        for (let i = 0; i < elements.length; i++) {
+                            if (elements[i].value === value) {
+                                elements[i].checked = true;
+                            }
+                        }
+                    } else {
+                        element.value = value;
+                    }
+                }
+            }
+        });
+
+        const accidentValues = urlParams.getAll('accidents');
+        accidentValues.forEach(val => {
+            const checkbox = document.querySelector(`input[name="accidents"][value="${val}"]`);
+            if (checkbox) checkbox.checked = true;
+        });
+
+        if (form) {
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                if (mcP50Input) mcP50Input.value = '';
+                const cleanParams = buildCleanFormParams(form);
+                const queryStr = cleanParams.toString();
+                window.location.href = window.location.pathname + (queryStr ? '?' + queryStr : '');
+            });
+        }
+
+        const toInvestmentBtn = document.getElementById('toInvestmentBtn');
+        if (toInvestmentBtn && form) {
+            toInvestmentBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                const currentParams = buildCleanFormParams(form);
+                const baseUrl = this.getAttribute('href');
+                const queryStr = currentParams.toString();
+                window.location.href = baseUrl + (queryStr ? '?' + queryStr : '');
+            });
+        }
+
+        const toRealEstateBtn = document.getElementById('toRealEstateBtn');
+        if (toRealEstateBtn && form) {
+            toRealEstateBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                const currentParams = buildCleanFormParams(form);
+                const baseUrl = this.getAttribute('href');
+                const queryStr = currentParams.toString();
+                window.location.href = baseUrl + (queryStr ? '?' + queryStr : '');
+            });
+        }
+
+        const toInsuranceBtn = document.getElementById('toInsuranceBtn');
+        if (toInsuranceBtn && form) {
+            toInsuranceBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                const currentParams = buildCleanFormParams(form);
+                const baseUrl = this.getAttribute('href');
+                const queryStr = currentParams.toString();
+                window.location.href = baseUrl + (queryStr ? '?' + queryStr : '');
+            });
+        }
+    });
+</script>
+
+<script>
+    const ages = {{ ages|safe }};
+    const assets = {{ assets|safe }};
+    const prevAssets = {{ prev_assets|safe }};
+    const mcP10 = {{ mc_p10|default:"[]"|safe }};
+    const mcP50 = {{ mc_p50|default:"[]"|safe }};
+    const mcP90 = {{ mc_p90|default:"[]"|safe }};
+    const showReMc = {{ show_re_mc|lower }};
+    const exps = {{ exps|safe }};
+    const prevExps = {{ prev_exps|safe }};
+    const cumulativeExps = {{ cumulative_exps|safe }};
+    const prevCumulativeExps = {{ prev_cumulative_exps|safe }};
+    const grossIncomes = {{ gross_incomes|safe }};
+
+    const currLabel = "{{ curr_label }}";
+    const prevLabel = "{{ prev_label }}";
+    const hasPrevious = {{ has_previous|lower }};
+
+    // --- 1. 金融資産残高グラフの描画 ---
+    const assetDatasets = [];
+
+    if (hasPrevious && prevAssets.length > 0) {
+        assetDatasets.push({
+            label: '前回 ' + prevLabel,
+            data: prevAssets,
+            borderColor: 'rgba(108, 117, 125, 0.9)',
+            backgroundColor: 'rgba(108, 117, 125, 0.1)',
+            borderWidth: 2,
+            borderDash: [6, 6],
+            pointRadius: 0,
+            fill: false,
+            tension: 0.1
+        });
+    }
+
+    if (showReMc && mcP90.length > 0 && mcP50.length > 0 && mcP10.length > 0) {
+        assetDatasets.push({
+            label: '5,000回 上位10%（90%tile）',
+            data: mcP90,
+            borderColor: 'rgba(25, 135, 84, 0.85)',
+            backgroundColor: 'rgba(25, 135, 84, 0.10)',
+            borderWidth: 2,
+            borderDash: [5, 5],
+            pointRadius: 0,
+            fill: '+1',
+            tension: 0.1
+        });
+        assetDatasets.push({
+            label: '今回 中央値 ' + currLabel,
+            data: mcP50,
+            borderColor: 'rgba(13, 110, 253, 1)',
+            backgroundColor: 'rgba(13, 110, 253, 0.12)',
+            borderWidth: 3,
+            pointRadius: 0,
+            fill: false,
+            tension: 0.1
+        });
+        assetDatasets.push({
+            label: '5,000回 下位10%（10%tile）',
+            data: mcP10,
+            borderColor: 'rgba(220, 53, 69, 0.85)',
+            backgroundColor: 'rgba(220, 53, 69, 0.08)',
+            borderWidth: 2,
+            borderDash: [5, 5],
+            pointRadius: 0,
+            fill: false,
+            tension: 0.1
+        });
+    } else {
+        assetDatasets.push({
+            label: hasPrevious ? ('今回 ' + currLabel) : currLabel,
+            data: assets,
+            borderColor: 'rgba(13, 110, 253, 1)',
+            backgroundColor: 'rgba(13, 110, 253, 0.1)',
+            borderWidth: 3,
+            fill: true,
+            tension: 0.1
+        });
+    }
+
+    const assetCtx = document.getElementById('assetChart').getContext('2d');
+    new Chart(assetCtx, {
+        type: 'line',
+        data: {
+            labels: ages,
+            datasets: assetDatasets
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+                mode: 'index',
+                intersect: false
+            },
+            scales: {
+                x: { title: { display: true, text: '年齢' } },
+                y: { title: { display: true, text: '資産（万円）' }, min: 0 }
+            }
+        }
+    });
+
+    // --- 2. 年ごとの思い出ポイント＆累積幸福度グラフの描画（2軸構成） ---
+    const expDatasets = [];
+
+    if (hasPrevious) {
+        expDatasets.push({
+            type: 'bar',
+            label: '前回 単年 ' + prevLabel,
+            data: prevExps,
+            backgroundColor: 'rgba(173, 181, 189, 0.4)',
+            borderColor: 'rgba(108, 117, 125, 0.6)',
+            borderWidth: 1,
+            yAxisID: 'y',
+            order: 2
+        });
+        expDatasets.push({
+            type: 'line',
+            label: '前回 累積 ' + prevLabel,
+            data: prevCumulativeExps,
+            borderColor: 'rgba(108, 117, 125, 0.8)',
+            backgroundColor: 'transparent',
+            borderWidth: 2,
+            borderDash: [4, 4],
+            pointRadius: 2,
+            pointHoverRadius: 6,
+            pointHitRadius: 16,
+            yAxisID: 'y1',
+            order: 1
+        });
+    }
+
+    expDatasets.push({
+        type: 'bar',
+        label: hasPrevious ? ('今回 単年 ' + currLabel) : ('単年ポイント ' + currLabel),
+        data: exps,
+        backgroundColor: 'rgba(220, 53, 69, 0.6)',
+        borderColor: 'rgba(220, 53, 69, 1)',
+        borderWidth: 1,
+        yAxisID: 'y',
+        order: 2
+    });
+    expDatasets.push({
+        type: 'line',
+        label: hasPrevious ? ('今回 累積 ' + currLabel) : ('累積ポイント ' + currLabel),
+        data: cumulativeExps,
+        borderColor: 'rgba(255, 99, 132, 1)',
+        backgroundColor: 'transparent',
+        borderWidth: 2.5,
+        pointRadius: 2,
+        pointHoverRadius: 6,
+        pointHitRadius: 16,
+        yAxisID: 'y1',
+        order: 1
+    });
+
+    const expCtx = document.getElementById('experienceChart').getContext('2d');
+    new Chart(expCtx, {
+        data: {
+            labels: ages,
+            datasets: expDatasets
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+                mode: 'index',
+                axis: 'x',
+                intersect: false
+            },
+            plugins: {
+                tooltip: {
+                    mode: 'index',
+                    intersect: false,
+                    padding: 10
+                }
+            },
+            scales: {
+                x: { title: { display: true, text: '年齢' } },
+                y: {
+                    type: 'linear',
+                    display: true,
+                    position: 'left',
+                    title: { display: true, text: '単年ポイント' },
+                    min: 0
+                },
+                y1: {
+                    type: 'linear',
+                    display: true,
+                    position: 'right',
+                    title: { display: true, text: '累積ポイント' },
+                    min: 0,
+                    grid: {
+                        drawOnChartArea: false
+                    }
+                }
+            }
+        }
+    });
+
+    // --- 3. 生涯年収グラフの描画 ---
+    const incomeCtx = document.getElementById('incomeChart').getContext('2d');
+    new Chart(incomeCtx, {
+        type: 'bar',
+        data: {
+            labels: ages,
+            datasets: [{
+                label: '想定世帯総収入（額面）',
+                data: grossIncomes,
+                backgroundColor: 'rgba(54, 162, 235, 0.6)',
+                borderColor: 'rgba(54, 162, 235, 1)',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: { title: { display: true, text: '年齢' } },
+                y: { title: { display: true, text: '収入（万円）' }, min: 0 }
+            }
+        }
+    });
+
+    // --- 4. 年間支出の内訳グラフの描画 ---
+    const spendingCtx = document.getElementById('spendingChart').getContext('2d');
+    new Chart(spendingCtx, {
+        type: 'bar',
+        data: {
+            labels: ages,
+            datasets: [
+                {
+                    label: '想定世帯総収入（単年）',
+                    data: grossIncomes,
+                    type: 'line',
+                    borderColor: '#2563eb',
+                    backgroundColor: 'transparent',
+                    borderWidth: 2.5,
+                    pointRadius: 1,
+                    tension: 0.1
+                },
+                {
+                    label: '税・社保',
+                    data: {{ tax_and_insurance|safe }},
+                    backgroundColor: 'rgba(108, 117, 125, 0.7)',
+                    stack: 'Stack 0',
+                },
+                {
+                    label: '食費',
+                    data: {{ food|safe }},
+                    backgroundColor: 'rgba(54, 162, 235, 0.7)',
+                    stack: 'Stack 0',
+                },
+                {
+                    label: '光熱・水道費',
+                    data: {{ util|safe }},
+                    backgroundColor: 'rgba(75, 192, 192, 0.7)',
+                    stack: 'Stack 0',
+                },
+                {
+                    label: '住居費',
+                    data: {{ housing|safe }},
+                    backgroundColor: 'rgba(210, 105, 30, 0.7)',
+                    stack: 'Stack 0',
+                },
+                {
+                    label: '交通通信費',
+                    data: {{ transport|safe }},
+                    backgroundColor: 'rgba(142, 68, 173, 0.7)',
+                    stack: 'Stack 0',
+                },
+                {
+                    label: '教育費',
+                    data: {{ child|safe }},
+                    backgroundColor: 'rgba(46, 204, 113, 0.7)',
+                    stack: 'Stack 0',
+                },
+                {
+                    label: 'その他の支出',
+                    data: {{ other|safe }},
+                    backgroundColor: 'rgba(255, 206, 86, 0.7)',
+                    stack: 'Stack 0',
+                },
+                {
+                    label: '教養娯楽費',
+                    data: {{ exp_budget_list|safe }},
+                    backgroundColor: 'rgba(255, 99, 132, 0.8)',
+                    stack: 'Stack 0',
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                tooltip: {
+                    mode: 'index',
+                    intersect: false
+                }
+            },
+            scales: {
+                x: {
+                    stacked: true,
+                    title: { display: true, text: '年齢' }
+                },
+                y: {
+                    stacked: true,
+                    title: { display: true, text: '金額（万円）' },
+                    min: 0
+                }
+            }
+        }
+    });
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
