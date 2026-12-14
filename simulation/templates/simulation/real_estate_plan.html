@@ -10,7 +10,7 @@
         body { background-color: #f8f9fa; }
         .card { border: none; border-radius: 15px; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05); }
         .chart-container { position: relative; height: 360px; width: 100%; }
-        .valuation-chart-container { position: relative; height: 410px; width: 100%; }
+        .valuation-chart-container { position: relative; height: 390px; width: 100%; }
         .area-guide-box {
             margin-top: 12px;
             padding: 12px 14px;
@@ -40,6 +40,85 @@
             background-color: #e0f2fe;
             color: #0369a1;
             font-weight: 700;
+        }
+        /* 色別カスタムレジェンド */
+        .grouped-legend {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 12px;
+            margin-top: 12px;
+            padding: 12px 14px;
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 0.85rem;
+        }
+        .legend-group {
+            padding: 8px 10px;
+            background-color: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+        }
+        .legend-group-header {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 700;
+            margin-bottom: 6px;
+            padding-bottom: 4px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .legend-swatch {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+            flex-shrink: 0;
+        }
+        .legend-items {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .legend-item-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 3px 6px;
+            border: none;
+            background: transparent;
+            border-radius: 5px;
+            text-align: left;
+            color: #1e293b;
+            font-size: 0.82rem;
+            cursor: pointer;
+            transition: background-color 0.15s ease, opacity 0.15s ease;
+        }
+        .legend-item-btn:hover {
+            background-color: #f1f5f9;
+        }
+        .legend-item-btn.is-hidden {
+            opacity: 0.4;
+            text-decoration: line-through;
+        }
+        .legend-line-sample {
+            display: inline-block;
+            width: 24px;
+            height: 0;
+            flex-shrink: 0;
+        }
+        .line-style-dotted {
+            border-top-style: dotted !important;
+        }
+        .line-style-solid {
+            border-top-style: solid !important;
+        }
+        .line-style-dashed {
+            border-top-style: dashed !important;
         }
     </style>
 </head>
@@ -170,6 +249,8 @@
                     <div class="valuation-chart-container">
                         <canvas id="realEstateValuationChart"></canvas>
                     </div>
+                    <!-- 色ごとにまとめたカスタムレジェンド -->
+                    <div id="valuationCustomLegend" class="grouped-legend" aria-label="グラフ凡例"></div>
                 </div>
             </div>
         </div>
@@ -213,6 +294,77 @@
         const selectedArea = areaSelect.value;
         guideItems.forEach((item) => {
             item.classList.toggle('is-active', item.dataset.area === selectedArea);
+        });
+    }
+
+    function renderGroupedValuationLegend(chart, containerId, groups) {
+        const container = document.getElementById(containerId);
+        if (!container || !chart) return;
+        container.innerHTML = '';
+
+        groups.forEach((group) => {
+            const groupEl = document.createElement('div');
+            groupEl.className = 'legend-group';
+
+            const headerEl = document.createElement('div');
+            headerEl.className = 'legend-group-header';
+
+            const swatchEl = document.createElement('span');
+            swatchEl.className = 'legend-swatch';
+            swatchEl.style.backgroundColor = group.headerColor;
+
+            const titleEl = document.createElement('span');
+            titleEl.textContent = group.title;
+            titleEl.style.color = group.headerColor;
+
+            headerEl.appendChild(swatchEl);
+            headerEl.appendChild(titleEl);
+            groupEl.appendChild(headerEl);
+
+            const listEl = document.createElement('ul');
+            listEl.className = 'legend-items';
+
+            group.items.forEach((item) => {
+                const dataset = chart.data.datasets[item.datasetIndex];
+                if (!dataset) return;
+
+                const li = document.createElement('li');
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'legend-item-btn';
+
+                const lineSample = document.createElement('span');
+                lineSample.className = `legend-line-sample ${item.lineStyleClass || 'line-style-solid'}`;
+                lineSample.style.borderTopColor = dataset.borderColor;
+                lineSample.style.borderTopWidth = `${Math.max(2, Math.round(dataset.borderWidth || 2))}px`;
+
+                const labelText = document.createElement('span');
+                labelText.textContent = item.label;
+
+                btn.appendChild(lineSample);
+                btn.appendChild(labelText);
+
+                const syncHiddenState = () => {
+                    const isHidden = !chart.isDatasetVisible(item.datasetIndex);
+                    btn.classList.toggle('is-hidden', isHidden);
+                    btn.setAttribute('aria-pressed', String(!isHidden));
+                };
+
+                syncHiddenState();
+
+                btn.addEventListener('click', () => {
+                    const currentlyVisible = chart.isDatasetVisible(item.datasetIndex);
+                    chart.setDatasetVisibility(item.datasetIndex, !currentlyVisible);
+                    chart.update();
+                    syncHiddenState();
+                });
+
+                li.appendChild(btn);
+                listEl.appendChild(li);
+            });
+
+            groupEl.appendChild(listEl);
+            container.appendChild(groupEl);
         });
     }
 
@@ -517,7 +669,7 @@
     const DASH_HIGH = [10, 4];
 
     const valCtx = document.getElementById('realEstateValuationChart').getContext('2d');
-    new Chart(valCtx, {
+    const valuationChart = new Chart(valCtx, {
         type: 'line',
         data: {
             labels: ages,
@@ -609,7 +761,7 @@
                 intersect: false
             },
             plugins: {
-                legend: LINE_LEGEND_CONFIG
+                legend: { display: false }
             },
             scales: {
                 x: { title: { display: true, text: '年齢' } },
@@ -617,6 +769,34 @@
             }
         }
     });
+
+    renderGroupedValuationLegend(valuationChart, 'valuationCustomLegend', [
+        {
+            title: '物件価格（緑）',
+            headerColor: COLOR_PRICE,
+            items: [
+                { datasetIndex: 0, label: `下落率 低（${priceDropRatesPct.low}%・細破線）`, lineStyleClass: 'line-style-dotted' },
+                { datasetIndex: 1, label: `下落率 中（${priceDropRatesPct.mid}%・実線）`, lineStyleClass: 'line-style-solid' },
+                { datasetIndex: 2, label: `下落率 高（${priceDropRatesPct.high}%・長破線）`, lineStyleClass: 'line-style-dashed' }
+            ]
+        },
+        {
+            title: 'ローン残債（赤）',
+            headerColor: COLOR_LOAN,
+            items: [
+                { datasetIndex: 3, label: '金利2.0%固定（実線）', lineStyleClass: 'line-style-solid' }
+            ]
+        },
+        {
+            title: '不動産純資産額（青）',
+            headerColor: COLOR_EQUITY,
+            items: [
+                { datasetIndex: 4, label: `下落率 低（${priceDropRatesPct.low}%・細破線）`, lineStyleClass: 'line-style-dotted' },
+                { datasetIndex: 5, label: `下落率 中（${priceDropRatesPct.mid}%・実線）`, lineStyleClass: 'line-style-solid' },
+                { datasetIndex: 6, label: `下落率 高（${priceDropRatesPct.high}%・長破線）`, lineStyleClass: 'line-style-dashed' }
+            ]
+        }
+    ]);
 </script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
