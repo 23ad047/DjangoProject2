@@ -145,10 +145,10 @@
 
                         <!-- 選択ボタン（金融 or 不動産） -->
                         <div class="d-grid gap-2">
-                            <a href="{% url 'investment_plan' %}" id="toInvestmentBtn" class="btn btn-outline-primary fw-bold py-2 shadow-sm">
+                            <a href="{% if is_simplified %}{% url 'investment_plan_simple' %}{% else %}{% url 'investment_plan' %}{% endif %}" id="toInvestmentBtn" class="btn btn-outline-primary fw-bold py-2 shadow-sm">
                                 💰 金融投資を設定する ➡️
                             </a>
-                            <a href="{% url 'real_estate_plan' %}" id="toRealEstateBtn" class="btn btn-outline-success fw-bold py-2 shadow-sm">
+                            <a href="{% if is_simplified %}{% url 'real_estate_plan_simple' %}{% else %}{% url 'real_estate_plan' %}{% endif %}" id="toRealEstateBtn" class="btn btn-outline-success fw-bold py-2 shadow-sm">
                                 🏠 不動産投資を設定する ➡️
                             </a>
                         </div>
@@ -188,7 +188,7 @@
 
                         <!-- 選択ボタン -->
                         <div class="d-grid">
-                            <a href="{% url 'insurance_plan' %}" id="toInsuranceBtn" class="btn btn-outline-secondary fw-bold py-2 shadow-sm">
+                            <a href="{% if is_simplified %}{% url 'insurance_plan_simple' %}{% else %}{% url 'insurance_plan' %}{% endif %}" id="toInsuranceBtn" class="btn btn-outline-secondary fw-bold py-2 shadow-sm">
                                 🛡️ 保険の詳細を設定する ➡️
                             </a>
                         </div>
@@ -279,8 +279,10 @@
                     <div class="exp-tooltip-box" role="tooltip">
                         <div class="exp-tooltip-title">教養娯楽費とは？</div>
                         <div>
-                            旅行や趣味、友人との交流など、人生を豊かにする経験に使うためのお金です。<br>
-                            若いうちに経験することで、その思い出を長い人生の中で楽しむことができます。年齢を重ねると体力や行動範囲の変化によって経験できることが限られるため、早い時期に経験へお金を使うほど、多くのポイントを獲得できる仕組みになっています。
+                            旅行や趣味、友人との交流など、人生を豊かにする経験に使うためのお金です。
+                            {% if not is_simplified %}
+                            <br>若いうちに経験することで、その思い出を長い人生の中で楽しむことができます。年齢を重ねると体力や行動範囲の変化によって経験できることが限られるため、早い時期に経験へお金を使うほど、多くのポイントを獲得できる仕組みになっています。
+                            {% endif %}
                         </div>
                     </div>
                 </div>
@@ -292,8 +294,8 @@
             </form>
 
             <div class="d-flex gap-2 mt-3">
-                <a href="{% url 'family_plan' %}?{{ request.GET.urlencode }}" class="btn btn-outline-secondary w-50 btn-sm">⬅ 家族計画へ</a>
-                <a href="{% url 'step1' %}" class="btn btn-outline-secondary w-50 btn-sm">⬅ 最初へ</a>
+                <a href="{% if is_simplified %}{% url 'family_plan_simple' %}{% else %}{% url 'family_plan' %}{% endif %}?{{ request.GET.urlencode }}" class="btn btn-outline-secondary w-50 btn-sm">⬅ 家族計画へ</a>
+                <a href="{% if is_simplified %}{% url 'step1_simple' %}{% else %}{% url 'step1' %}{% endif %}" class="btn btn-outline-secondary w-50 btn-sm">⬅ 最初へ</a>
             </div>
         </div>
 
@@ -382,7 +384,7 @@
 
             <div class="card">
                 <div class="card-header">
-                    🏦 1. 金融資産残高の推移{% if show_re_mc %}（5,000回モンテカルロ分布：上位10%・中央値・下位10%）{% endif %}
+                    🏦 1. 金融資産残高の推移{% if show_re_mc %}（上位10%・中央値・下位10%）{% endif %}
                 </div>
                 <div class="card-body">
                     <div class="chart-container">
@@ -391,6 +393,7 @@
                 </div>
             </div>
 
+            {% if not is_simplified %}
             <div class="card">
                 <div class="card-header">❤️ 2. 思い出ポイント（単年ポイント × 累積ポイント）</div>
                 <div class="card-body">
@@ -399,6 +402,7 @@
                     </div>
                 </div>
             </div>
+            {% endif %}
 
             <div class="card">
                 <div class="card-header">📈 3. 生涯総収入の推移（世帯合計・退職金・年金含む）</div>
@@ -563,7 +567,7 @@
 
     if (showReMc && mcP90.length > 0 && mcP50.length > 0 && mcP10.length > 0) {
         assetDatasets.push({
-            label: '5,000回 上位10%（90%tile）',
+            label: '上位10%（90%tile）',
             data: mcP90,
             borderColor: 'rgba(25, 135, 84, 0.85)',
             backgroundColor: 'rgba(25, 135, 84, 0.10)',
@@ -584,7 +588,7 @@
             tension: 0.1
         });
         assetDatasets.push({
-            label: '5,000回 下位10%（10%tile）',
+            label: '下位10%（10%tile）',
             data: mcP10,
             borderColor: 'rgba(220, 53, 69, 0.85)',
             backgroundColor: 'rgba(220, 53, 69, 0.08)',
@@ -627,6 +631,7 @@
         }
     });
 
+    {% if not is_simplified %}
     // --- 2. 年ごとの思い出ポイント＆累積幸福度グラフの描画（2軸構成） ---
     const expDatasets = [];
 
@@ -724,6 +729,7 @@
             }
         }
     });
+    {% endif %}
 
     // --- 3. 生涯年収グラフの描画 ---
     const incomeCtx = document.getElementById('incomeChart').getContext('2d');

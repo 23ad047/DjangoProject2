@@ -16,10 +16,28 @@ VALID_BARRIERS = {"low", "mid"}
 VALID_MODES = {"full", "simple"}
 
 
-def get_experiment_config(request):
-    """URLクエリ (?barrier=low|mid&mode=full|simple) を読み取りセッションに保持して返す"""
+def _resolve_mode_from_request(request, default_mode=None):
+    """URLクエリ・default_mode・URLパス(/simple/...)から budget_mode を判定する"""
+    raw_mode = request.GET.get("mode") or request.GET.get("ver")
+    if raw_mode == "normal":
+        raw_mode = "full"
+    if raw_mode in VALID_MODES:
+        return raw_mode
+
+    if default_mode in VALID_MODES:
+        return default_mode
+
+    path_parts = [p for p in request.path.strip("/").split("/") if p]
+    if path_parts and path_parts[0] == "simple":
+        return "simple"
+
+    return None
+
+
+def get_experiment_config(request, default_mode=None):
+    """URLやクエリ (?barrier=low|mid&mode=full|simple) を読み取りセッションに保持して返す"""
     barrier = request.GET.get("barrier")
-    mode = request.GET.get("mode")
+    mode = _resolve_mode_from_request(request, default_mode=default_mode)
 
     if barrier in VALID_BARRIERS:
         request.session["barrier_level"] = barrier
@@ -31,9 +49,11 @@ def get_experiment_config(request):
     elif "budget_mode" not in request.session:
         request.session["budget_mode"] = "full"
 
+    budget_mode = request.session["budget_mode"]
     return {
         "barrier_level": request.session["barrier_level"],
-        "budget_mode": request.session["budget_mode"],
+        "budget_mode": budget_mode,
+        "is_simplified": (budget_mode == "simple"),
     }
 
 
@@ -1136,22 +1156,23 @@ def _extract_exp_budgets(d, exp_phase_cfg):
     return budgets
 
 
-def step1_view(request):
-    exp_config = get_experiment_config(request)
+def step1_view(request, default_mode=None):
+    exp_config = get_experiment_config(request, default_mode=default_mode)
     form = Step1Form(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         request.session['base_info'] = form.cleaned_data
         record_operation_log(request, 'step1_submit')
-        return redirect('family_plan')
+        target_name = 'family_plan_simple' if exp_config['is_simplified'] else 'family_plan'
+        return redirect(target_name)
     record_operation_log(request, 'step1_view')
     return render(request, 'simulation/step1.html', {'form': form, **exp_config})
 
 
-def family_plan_view(request):
-    exp_config = get_experiment_config(request)
+def family_plan_view(request, default_mode=None):
+    exp_config = get_experiment_config(request, default_mode=default_mode)
     if 'base_info' not in request.session:
         record_operation_log(request, 'family_plan_redirect_step1')
-        return redirect('step1')
+        return redirect('step1_simple' if exp_config['is_simplified'] else 'step1')
     base_info = request.session.get('base_info', {})
     form = FamilyPlanForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
@@ -1167,17 +1188,17 @@ def family_plan_view(request):
             family_data[f'child_univ_{i}'] = request.POST.get(f'child_univ_{i}', 'NATIONAL')
         request.session['family_info'] = family_data
         record_operation_log(request, 'family_plan_submit')
-        return redirect('dashboard')
+        return redirect('dashboard_simple' if exp_config['is_simplified'] else 'dashboard')
     record_operation_log(request, 'family_plan_view')
     return render(request, 'simulation/family_plan.html', {'form': form, 'base_info': base_info, **exp_config})
 
 
-def investment_plan_view(request):
+def investment_plan_view(request, default_mode=None):
     """金融投資を設定し、その場でシミュレーション結果（5,000回ランダム利回り試算含む）を確認できる画面のビュー"""
-    exp_config = get_experiment_config(request)
+    exp_config = get_experiment_config(request, default_mode=default_mode)
     if 'base_info' not in request.session:
         record_operation_log(request, 'investment_plan_redirect_step1')
-        return redirect('step1')
+        return redirect('step1_simple' if exp_config['is_simplified'] else 'step1')
     base_info = request.session.get('base_info')
     family_info = request.session.get('family_info') or {}
 
@@ -1341,12 +1362,12 @@ def investment_plan_view(request):
     return render(request, 'simulation/investment_plan.html', context)
 
 
-def real_estate_plan_view(request):
+def real_estate_plan_view(request, default_mode=None):
     """不動産投資を設定し、金融投資結果に不動産投資結果がプラスされた5,000回モンテカルロ結果を確認できる画面のビュー"""
-    exp_config = get_experiment_config(request)
+    exp_config = get_experiment_config(request, default_mode=default_mode)
     if 'base_info' not in request.session:
         record_operation_log(request, 'real_estate_plan_redirect_step1')
-        return redirect('step1')
+        return redirect('step1_simple' if exp_config['is_simplified'] else 'step1')
     base_info = request.session.get('base_info')
     family_info = request.session.get('family_info') or {}
 
@@ -1486,24 +1507,24 @@ def real_estate_plan_view(request):
     return render(request, 'simulation/real_estate_plan.html', context)
 
 
-def insurance_plan_view(request):
+def insurance_plan_view(request, default_mode=None):
     """保険条件を設定する独立画面のビュー"""
-    exp_config = get_experiment_config(request)
+    exp_config = get_experiment_config(request, default_mode=default_mode)
     if 'base_info' not in request.session:
         record_operation_log(request, 'insurance_plan_redirect_step1')
-        return redirect('step1')
+        return redirect('step1_simple' if exp_config['is_simplified'] else 'step1')
     base_info = request.session.get('base_info', {})
     record_operation_log(request, 'insurance_plan_view')
     return render(request, 'simulation/insurance_plan.html', {'base_info': base_info, **exp_config})
 
 
-def simulation_view(request):
-    exp_config = get_experiment_config(request)
+def simulation_view(request, default_mode=None):
+    exp_config = get_experiment_config(request, default_mode=default_mode)
     base_info = request.session.get('base_info')
     family_info = request.session.get('family_info')
     if not base_info or not family_info:
         record_operation_log(request, 'dashboard_redirect_step1')
-        return redirect('step1')
+        return redirect('step1_simple' if exp_config['is_simplified'] else 'step1')
 
     try:
         invest_info = {
