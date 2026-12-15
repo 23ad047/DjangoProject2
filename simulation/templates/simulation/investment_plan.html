@@ -10,6 +10,16 @@
         body { background-color: #f8f9fa; }
         .card { border: none; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
         .chart-container { position: relative; height: 320px; width: 100%; }
+        .help-toggle-btn {
+            width: 28px;
+            height: 28px;
+            padding: 0;
+            font-weight: 700;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
     </style>
 </head>
 <body>
@@ -17,10 +27,38 @@
     <div class="row justify-content-center">
         <div class="col-md-10">
             <div class="card mb-4">
-                <div class="card-header bg-primary text-white fw-bold py-3">
-                    💰 金融投資シミュレーション・設定
+                <div class="card-header bg-primary text-white fw-bold py-3 d-flex align-items-center justify-content-between">
+                    <span>💰 金融投資シミュレーション・設定</span>
+                    <button class="btn btn-light btn-sm rounded-circle help-toggle-btn text-primary"
+                            type="button"
+                            data-bs-toggle="collapse"
+                            data-bs-target="#helpFinancialInvestment"
+                            aria-expanded="false"
+                            aria-controls="helpFinancialInvestment"
+                            aria-label="金融投資とは？の説明を表示">
+                        ？
+                    </button>
                 </div>
                 <div class="card-body p-4">
+                    <!-- 「金融投資とは？」説明（？ボタンで開閉） -->
+                    <div class="collapse mb-4" id="helpFinancialInvestment">
+                        <div class="card card-body bg-light border">
+                            <h6 class="fw-bold text-primary mb-2">金融投資とは？</h6>
+                            <p class="mb-2 small">
+                                金融投資とは、株式や投資信託などの金融商品を購入し、資産の増加を目指す運用方法です。
+                            </p>
+                            <p class="mb-2 small">
+                                主に、購入した金融商品の価格上昇による売却益（キャピタルゲイン）や、配当金・分配金などによる収益（インカムゲイン）を得ることを目的とします。
+                            </p>
+                            <p class="mb-2 small">
+                                長期間にわたって運用することで、複利効果による資産の成長も期待できます。一方で、経済状況や市場の変動によって、利益が確定していないというリスクもあります。
+                            </p>
+                            <p class="mb-0 small text-muted">
+                                このシミュレーションでは、投資額や運用期間などを設定し、将来の金融資産の推移を確認できます。
+                            </p>
+                        </div>
+                    </div>
+
                     <!-- 設定フォーム -->
                     <form method="get" action="" id="investmentForm">
                         <div class="row g-3">
@@ -76,7 +114,7 @@
             <!-- 結果表示カード -->
             <div class="card mb-4">
                 <div class="card-header bg-secondary text-white fw-bold">
-                    📊 試算結果サマリー（過去実績利回り5,000回モンテカルロ試算）
+                    📊 試算結果サマリー
                 </div>
                 <div class="card-body">
                     <div class="row text-center mb-4 g-3">
@@ -109,11 +147,11 @@
 
                     <!-- グラフ1：金融資産残高の推移 -->
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h6 class="fw-bold mb-0">🏦 金融資産残高の推移（各年齢時点の上位10%・中央値・下位10%）</h6>
-                        <span class="badge bg-info text-dark">5,000回ランダム利回り抽選</span>
+                        <h6 class="fw-bold mb-0">🏦 金融資産残高の推移</h6>
+                        <span class="badge bg-info text-dark">上位10%・中央値・下位10%</span>
                     </div>
                     <p class="text-muted small mb-3">
-                        各年齢時点の5,000試行分布から算出した上位10%・中央値・下位10%の金融資産残高の推移です（ダッシュボードへは中央値を反映）。
+                        各年齢時点の金融資産残高（上位10%・中央値・下位10%）の推移です（ダッシュボードへは中央値を反映）。
                     </p>
                     <div class="chart-container mb-5">
                         <canvas id="investmentAssetChart"></canvas>
@@ -123,11 +161,11 @@
 
                     <!-- グラフ2（二段分割）：年間ごとの総利益（累計運用損益）の推移 -->
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h6 class="fw-bold mb-0">💰 年間ごとの総利益の推移（各年齢時点の上位10%・中央値・下位10%）</h6>
+                        <h6 class="fw-bold mb-0">💰 年間ごとの総利益の推移</h6>
                         <span class="badge bg-light text-dark border">累計ベース・二段表示</span>
                     </div>
                     <p class="text-muted small mb-3">
-                        各年齢時点の5,000試行分布における累計運用損益の上位10%・中央値・下位10%を、積立期間と積立終了翌年〜100歳までの二段に分けて表示しています。下位10%が0万円を下回る（マイナス）区間は赤色で強調しています。
+                        累計運用損益の上位10%・中央値・下位10%を、積立期間と積立終了翌年〜100歳までの二段に分けて表示しています。下位10%が0万円を下回る区間は赤色で強調しています。
                     </p>
 
                     <!-- 上段：積立開始年齢〜積立終了年齢 -->

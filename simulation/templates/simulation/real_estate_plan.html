@@ -11,6 +11,16 @@
         .card { border: none; border-radius: 15px; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05); }
         .chart-container { position: relative; height: 360px; width: 100%; }
         .valuation-chart-container { position: relative; height: 390px; width: 100%; }
+        .help-toggle-btn {
+            width: 30px;
+            height: 30px;
+            padding: 0;
+            font-weight: 700;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
         .area-guide-box {
             margin-top: 12px;
             padding: 12px 14px;
@@ -130,7 +140,37 @@
             <!-- 設定カード -->
             <div class="card mb-4">
                 <div class="card-body p-4">
-                    <h3 class="text-center fw-bold text-success mb-4">🏠 不動産投資条件の設定</h3>
+                    <div class="d-flex align-items-center justify-content-center gap-2 mb-3">
+                        <h3 class="fw-bold text-success mb-0">🏠 不動産投資条件の設定</h3>
+                        <button class="btn btn-outline-secondary rounded-circle help-toggle-btn"
+                                type="button"
+                                data-bs-toggle="collapse"
+                                data-bs-target="#helpRealEstateInvestment"
+                                aria-expanded="false"
+                                aria-controls="helpRealEstateInvestment"
+                                aria-label="不動産投資とは？の説明を表示">
+                            ？
+                        </button>
+                    </div>
+
+                    <!-- 「不動産投資とは？」説明（？ボタンで開閉） -->
+                    <div class="collapse mb-4" id="helpRealEstateInvestment">
+                        <div class="card card-body bg-light border">
+                            <h6 class="fw-bold text-success mb-2">不動産投資とは？</h6>
+                            <p class="mb-2 small">
+                                不動産投資とは、マンションやアパートなどの不動産を購入し、第三者に貸し出すことで家賃収入を得たり、将来的に売却することで利益を得たりする運用方法です。
+                            </p>
+                            <p class="mb-2 small">
+                                主な収益には、毎月の家賃収入による利益（インカムゲイン）と、購入した物件を売却した際に得られる利益（キャピタルゲイン）があります。
+                            </p>
+                            <p class="mb-2 small">
+                                ローンを利用することで、自己資金だけでは購入が難しい物件にも投資できる一方、空室の発生や家賃の下落、物件価格の変動、ローン返済などのリスクがあります。また、管理費や税金などの維持費用も考慮する必要があります。
+                            </p>
+                            <p class="mb-0 small text-muted">
+                                このシミュレーションでは、購入する物件のエリアや物件価格などを設定し、将来の収益や資産価値の推移を確認できます。
+                            </p>
+                        </div>
+                    </div>
 
                     <form method="get" action="" id="realEstateForm">
                         {% for key, value in request.GET.dict.items %}
@@ -209,7 +249,7 @@
             <!-- 結果表示サマリーカード（総手取り額＆グラフ） -->
             <div class="card mb-4">
                 <div class="card-header bg-secondary text-white fw-bold">
-                    📊 不動産投資 試算結果サマリー（モンテカルロ 5,000回試行 / エリア{{ invest_info.re_area }}{% if area_label %}：{{ area_label }}{% endif %}）
+                    📊 不動産投資 試算結果サマリー（エリア{{ invest_info.re_area }}{% if area_label %}：{{ area_label }}{% endif %}）
                 </div>
                 <div class="card-body p-4">
                     <div class="row text-center mb-4 justify-content-center">
@@ -221,21 +261,21 @@
                         </div>
                     </div>
 
-                    <h6 class="fw-bold mb-3">🏦 金融資産残高の推移（5,000回モンテカルロ分布：上位10%・中央値・下位10%）</h6>
+                    <h6 class="fw-bold mb-3">🏦 金融資産残高の推移（上位10%・中央値・下位10%）</h6>
                     <div class="chart-container">
                         <canvas id="realEstateAssetChart"></canvas>
                     </div>
 
                     <hr class="my-4">
 
-                    <h6 class="fw-bold mb-3">💴 年ごとの不動産手取り額（実質CF・万円 / 5,000回モンテカルロ分布）</h6>
+                    <h6 class="fw-bold mb-3">💴 年ごとの不動産手取り額（実質CF・万円）</h6>
                     <div class="chart-container">
                         <canvas id="realEstateAnnualCfChart"></canvas>
                     </div>
 
                     <hr class="my-4">
 
-                    <h6 class="fw-bold mb-3">📈 不動産投資の総手取り額推移（累積実質CF・万円 / 5,000回モンテカルロ分布）</h6>
+                    <h6 class="fw-bold mb-3">📈 不動産投資の総手取り額推移（累積実質CF・万円）</h6>
                     <div class="chart-container">
                         <canvas id="realEstateCumulativeCfChart"></canvas>
                     </div>
@@ -453,7 +493,7 @@
 
     if (Array.isArray(mcP90) && mcP90.length > 0) {
         assetDatasets.push({
-            label: '5,000回 上位10%（90%tile）',
+            label: '上位10%（好調ケース）',
             data: mcP90,
             borderColor: 'rgba(25, 135, 84, 0.85)',
             backgroundColor: 'rgba(25, 135, 84, 0.08)',
@@ -467,7 +507,7 @@
 
     if (Array.isArray(mcP50) && mcP50.length > 0) {
         assetDatasets.push({
-            label: hasPrevious ? ('今回 中央値 ' + currLabel) : ('5,000回 中央値（50%tile）'),
+            label: hasPrevious ? ('今回 中央値 ' + currLabel) : ('中央値（標準ケース）'),
             data: mcP50,
             borderColor: 'rgba(13, 110, 253, 1)',
             backgroundColor: 'rgba(13, 110, 253, 0.12)',
@@ -491,7 +531,7 @@
 
     if (Array.isArray(mcP10) && mcP10.length > 0) {
         assetDatasets.push({
-            label: '5,000回 下位10%（10%tile）',
+            label: '下位10%（不調ケース）',
             data: mcP10,
             borderColor: 'rgba(220, 53, 69, 0.85)',
             backgroundColor: 'rgba(220, 53, 69, 0.08)',
@@ -534,7 +574,7 @@
             labels: ages,
             datasets: [
                 {
-                    label: '5,000回 上位10%（90%tile）',
+                    label: '上位10%（好調ケース）',
                     data: reCfP90,
                     borderColor: 'rgba(25, 135, 84, 0.85)',
                     backgroundColor: 'rgba(25, 135, 84, 0.10)',
@@ -545,7 +585,7 @@
                     tension: 0.1
                 },
                 {
-                    label: '5,000回 中央値（50%tile）',
+                    label: '中央値（標準ケース）',
                     data: reCfP50,
                     borderColor: 'rgba(13, 110, 253, 1)',
                     backgroundColor: 'rgba(13, 110, 253, 0.12)',
@@ -555,7 +595,7 @@
                     tension: 0.1
                 },
                 {
-                    label: '5,000回 下位10%（10%tile）',
+                    label: '下位10%（不調ケース）',
                     data: reCfP10,
                     borderColor: 'rgba(220, 53, 69, 0.85)',
                     backgroundColor: 'rgba(220, 53, 69, 0.08)',
@@ -591,7 +631,7 @@
             labels: ages,
             datasets: [
                 {
-                    label: '5,000回 上位10%（90%tile）',
+                    label: '上位10%（好調ケース）',
                     data: cumReCfP90,
                     borderColor: 'rgba(25, 135, 84, 0.85)',
                     backgroundColor: 'rgba(25, 135, 84, 0.10)',
@@ -602,7 +642,7 @@
                     tension: 0.1
                 },
                 {
-                    label: '5,000回 中央値（50%tile）',
+                    label: '中央値（標準ケース）',
                     data: cumReCfP50,
                     borderColor: 'rgba(13, 110, 253, 1)',
                     backgroundColor: 'rgba(13, 110, 253, 0.12)',
@@ -612,7 +652,7 @@
                     tension: 0.1
                 },
                 {
-                    label: '5,000回 下位10%（10%tile）',
+                    label: '下位10%（不調ケース）',
                     data: cumReCfP10,
                     borderColor: 'rgba(220, 53, 69, 0.85)',
                     backgroundColor: 'rgba(220, 53, 69, 0.08)',
