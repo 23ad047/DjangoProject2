@@ -4,12 +4,57 @@ import numpy as np
 from django.shortcuts import render, redirect
 from django.http import QueryDict
 from .forms import Step1Form, FamilyPlanForm, Step2Form
+from .models import OperationLog
 from .re_monte_carlo import (
     AREA_MC_CONFIG,
     get_re_mc_simulation,
     compute_mc_asset_percentiles,
 )
 from .nisa_monte_carlo import run_nisa_mc_simulation
+
+VALID_BARRIERS = {"low", "mid"}
+VALID_MODES = {"full", "simple"}
+
+
+def get_experiment_config(request):
+    """URLクエリ (?barrier=low|mid&mode=full|simple) を読み取りセッションに保持して返す"""
+    barrier = request.GET.get("barrier")
+    mode = request.GET.get("mode")
+
+    if barrier in VALID_BARRIERS:
+        request.session["barrier_level"] = barrier
+    elif "barrier_level" not in request.session:
+        request.session["barrier_level"] = "mid"
+
+    if mode in VALID_MODES:
+        request.session["budget_mode"] = mode
+    elif "budget_mode" not in request.session:
+        request.session["budget_mode"] = "full"
+
+    return {
+        "barrier_level": request.session["barrier_level"],
+        "budget_mode": request.session["budget_mode"],
+    }
+
+
+def record_operation_log(request, event_name):
+    """Django の session_key と現在の実験条件・URLクエリを OperationLog に記録する"""
+    if not request.session.session_key:
+        request.session.save()
+
+    session_key = request.session.session_key or ""
+    barrier_level = request.session.get("barrier_level", "")
+    budget_mode = request.session.get("budget_mode", "")
+    full_path = request.get_full_path()
+
+    OperationLog.objects.create(
+        session_key=session_key,
+        barrier_level=barrier_level,
+        budget_mode=budget_mode,
+        event_name=event_name,
+        path_and_query=full_path,
+    )
+
 
 # 画像に基づく年齢別月額保険料データテーブル（22歳〜55歳）
 PREMIUM_TABLE = {
@@ -1092,15 +1137,21 @@ def _extract_exp_budgets(d, exp_phase_cfg):
 
 
 def step1_view(request):
+    exp_config = get_experiment_config(request)
     form = Step1Form(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         request.session['base_info'] = form.cleaned_data
+        record_operation_log(request, 'step1_submit')
         return redirect('family_plan')
-    return render(request, 'simulation/step1.html', {'form': form})
+    record_operation_log(request, 'step1_view')
+    return render(request, 'simulation/step1.html', {'form': form, **exp_config})
 
 
 def family_plan_view(request):
-    if 'base_info' not in request.session: return redirect('step1')
+    exp_config = get_experiment_config(request)
+    if 'base_info' not in request.session:
+        record_operation_log(request, 'family_plan_redirect_step1')
+        return redirect('step1')
     base_info = request.session.get('base_info', {})
     form = FamilyPlanForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
@@ -1115,13 +1166,18 @@ def family_plan_view(request):
             family_data[f'child_hs_{i}'] = request.POST.get(f'child_hs_{i}', 'PUBLIC')
             family_data[f'child_univ_{i}'] = request.POST.get(f'child_univ_{i}', 'NATIONAL')
         request.session['family_info'] = family_data
+        record_operation_log(request, 'family_plan_submit')
         return redirect('dashboard')
-    return render(request, 'simulation/family_plan.html', {'form': form, 'base_info': base_info})
+    record_operation_log(request, 'family_plan_view')
+    return render(request, 'simulation/family_plan.html', {'form': form, 'base_info': base_info, **exp_config})
 
 
 def investment_plan_view(request):
     """金融投資を設定し、その場でシミュレーション結果（5,000回ランダム利回り試算含む）を確認できる画面のビュー"""
-    if 'base_info' not in request.session: return redirect('step1')
+    exp_config = get_experiment_config(request)
+    if 'base_info' not in request.session:
+        record_operation_log(request, 'investment_plan_redirect_step1')
+        return redirect('step1')
     base_info = request.session.get('base_info')
     family_info = request.session.get('family_info') or {}
 
@@ -1247,7 +1303,11 @@ def investment_plan_view(request):
     final_profit_p50 = round(float(cum_p50_raw[-1])) if cum_p50_raw else round(cumulative_investment_profit)
     final_profit_p90 = round(float(cum_p90_raw[-1])) if cum_p90_raw else 0
 
+    event_name = 'investment_plan_simulate' if 'monthly_investment' in request.GET else 'investment_plan_view'
+    record_operation_log(request, event_name)
+
     context = {
+        **exp_config,
         'form': form,
         'base_info': base_info,
         'invest_info': invest_info,
@@ -1283,7 +1343,10 @@ def investment_plan_view(request):
 
 def real_estate_plan_view(request):
     """不動産投資を設定し、金融投資結果に不動産投資結果がプラスされた5,000回モンテカルロ結果を確認できる画面のビュー"""
-    if 'base_info' not in request.session: return redirect('step1')
+    exp_config = get_experiment_config(request)
+    if 'base_info' not in request.session:
+        record_operation_log(request, 'real_estate_plan_redirect_step1')
+        return redirect('step1')
     base_info = request.session.get('base_info')
     family_info = request.session.get('family_info') or {}
 
@@ -1378,7 +1441,11 @@ def real_estate_plan_view(request):
         }
         request.session.modified = True
 
+    event_name = 'real_estate_plan_simulate' if 're_price' in request.GET else 'real_estate_plan_view'
+    record_operation_log(request, event_name)
+
     context = {
+        **exp_config,
         'form': form,
         'base_info': base_info,
         'invest_info': invest_info,
@@ -1421,15 +1488,22 @@ def real_estate_plan_view(request):
 
 def insurance_plan_view(request):
     """保険条件を設定する独立画面のビュー"""
-    if 'base_info' not in request.session: return redirect('step1')
+    exp_config = get_experiment_config(request)
+    if 'base_info' not in request.session:
+        record_operation_log(request, 'insurance_plan_redirect_step1')
+        return redirect('step1')
     base_info = request.session.get('base_info', {})
-    return render(request, 'simulation/insurance_plan.html', {'base_info': base_info})
+    record_operation_log(request, 'insurance_plan_view')
+    return render(request, 'simulation/insurance_plan.html', {'base_info': base_info, **exp_config})
 
 
 def simulation_view(request):
+    exp_config = get_experiment_config(request)
     base_info = request.session.get('base_info')
     family_info = request.session.get('family_info')
-    if not base_info or not family_info: return redirect('step1')
+    if not base_info or not family_info:
+        record_operation_log(request, 'dashboard_redirect_step1')
+        return redirect('step1')
 
     try:
         invest_info = {
@@ -1691,7 +1765,18 @@ def simulation_view(request):
         for a in ages
     ]
 
+    if is_recalculating_budget:
+        event_name = 'dashboard_budget_recalculate'
+    elif should_apply_re:
+        event_name = 'dashboard_re_apply'
+    elif request.GET:
+        event_name = 'dashboard_query_update'
+    else:
+        event_name = 'dashboard_view'
+    record_operation_log(request, event_name)
+
     context = {
+        **exp_config,
         'form': form, 'base_info': base_info, 'family_info': family_info,
         'children_summary': children_summary,
         'exp_phase_mode': exp_phase_cfg['mode'],
