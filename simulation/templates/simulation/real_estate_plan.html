@@ -238,11 +238,37 @@
                             <button type="submit" id="submitBtn" class="btn btn-success btn-lg w-50 fw-bold py-2 shadow-sm">
                                 設定を適用して試算する 🔄
                             </button>
-                            <a href="{% url 'dashboard' %}" id="toDashboardBtn" class="btn btn-outline-primary btn-lg w-50 fw-bold py-2">
+                            <a href="{% url url_dashboard %}" id="toDashboardBtn" class="btn btn-outline-primary btn-lg w-50 fw-bold py-2">
                                 🌟 設定を保持してダッシュボードへ戻る ➡️
                             </a>
                         </div>
                     </form>
+
+                    {% if show_re_area_feedback %}
+                    <div class="alert alert-info border-info shadow-sm mt-4 mb-0" role="region" aria-label="選択エリアのパラメータ詳細">
+                        <div class="fw-bold mb-2">
+                            📍 選択エリア（エリア{{ invest_info.re_area }}{% if area_label %}：{{ area_label }}{% endif %}）の前提条件
+                        </div>
+                        <ul class="list-group list-group-flush small rounded">
+                            <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
+                                <span class="fw-bold text-secondary">表面利回り</span>
+                                <span class="fw-bold text-dark">{{ selected_area_spec.gross_yield }}</span>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
+                                <span class="fw-bold text-secondary">空室率の範囲</span>
+                                <span class="fw-bold text-dark">{{ selected_area_spec.vacancy_range }}</span>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
+                                <span class="fw-bold text-secondary">家賃下落率の範囲</span>
+                                <span class="fw-bold text-dark">{{ selected_area_spec.rent_drop_range }}</span>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
+                                <span class="fw-bold text-secondary">ローン金利の範囲</span>
+                                <span class="fw-bold text-dark">{{ selected_area_spec.loan_rate_range }}</span>
+                            </li>
+                        </ul>
+                    </div>
+                    {% endif %}
                 </div>
             </div>
 

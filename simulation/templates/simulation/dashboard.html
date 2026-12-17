@@ -65,7 +65,7 @@
             position: absolute;
             top: 0;
             left: calc(100% + 16px);
-            width: 340px;
+            width: 330px;
             z-index: 1300;
             padding: 16px 18px;
             background-color: #1e293b;
@@ -94,6 +94,33 @@
             font-size: 0.95rem;
             color: #34d399;
             margin-bottom: 6px;
+        }
+        .exp-tooltip-table {
+            width: auto;
+            margin-top: 10px;
+            border-collapse: collapse;
+            font-size: 0.78rem;
+            line-height: 1.45;
+            color: #f1f5f9;
+        }
+        .exp-tooltip-table th,
+        .exp-tooltip-table td {
+            padding: 5px 12px 5px 0;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+            text-align: left;
+        }
+        .exp-tooltip-table th:last-child,
+        .exp-tooltip-table td:last-child {
+            padding-right: 0;
+            white-space: nowrap;
+            text-align: left;
+        }
+        .exp-tooltip-table th {
+            color: #93c5fd;
+            font-weight: 700;
+        }
+        .exp-tooltip-table td:last-child {
+            font-weight: 600;
         }
         @media (max-width: 767.98px) {
             .sidebar {
@@ -145,10 +172,10 @@
 
                         <!-- 選択ボタン（金融 or 不動産） -->
                         <div class="d-grid gap-2">
-                            <a href="{% if is_simplified %}{% url 'investment_plan_simple' %}{% else %}{% url 'investment_plan' %}{% endif %}" id="toInvestmentBtn" class="btn btn-outline-primary fw-bold py-2 shadow-sm">
+                            <a href="{% url url_investment_plan %}" id="toInvestmentBtn" class="btn btn-outline-primary fw-bold py-2 shadow-sm">
                                 💰 金融投資を設定する ➡️
                             </a>
-                            <a href="{% if is_simplified %}{% url 'real_estate_plan_simple' %}{% else %}{% url 'real_estate_plan' %}{% endif %}" id="toRealEstateBtn" class="btn btn-outline-success fw-bold py-2 shadow-sm">
+                            <a href="{% url url_real_estate_plan %}" id="toRealEstateBtn" class="btn btn-outline-success fw-bold py-2 shadow-sm">
                                 🏠 不動産投資を設定する ➡️
                             </a>
                         </div>
@@ -188,7 +215,7 @@
 
                         <!-- 選択ボタン -->
                         <div class="d-grid">
-                            <a href="{% if is_simplified %}{% url 'insurance_plan_simple' %}{% else %}{% url 'insurance_plan' %}{% endif %}" id="toInsuranceBtn" class="btn btn-outline-secondary fw-bold py-2 shadow-sm">
+                            <a href="{% url url_insurance_plan %}" id="toInsuranceBtn" class="btn btn-outline-secondary fw-bold py-2 shadow-sm">
                                 🛡️ 保険の詳細を設定する ➡️
                             </a>
                         </div>
@@ -284,6 +311,33 @@
                             <br>若いうちに経験することで、その思い出を長い人生の中で楽しむことができます。年齢を重ねると体力や行動範囲の変化によって経験できることが限られるため、早い時期に経験へお金を使うほど、多くのポイントを獲得できる仕組みになっています。
                             {% endif %}
                         </div>
+
+                        <table class="exp-tooltip-table">
+                            <thead>
+                                <tr>
+                                    <th>内容</th>
+                                    <th>1回あたりの費用の目安</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>海外旅行（アジア圏）</td>
+                                    <td>10～20万円</td>
+                                </tr>
+                                <tr>
+                                    <td>海外旅行（欧米など）</td>
+                                    <td>25～40万円</td>
+                                </tr>
+                                <tr>
+                                    <td>国内旅行</td>
+                                    <td>3～8万円</td>
+                                </tr>
+                                <tr>
+                                    <td>コンサート・イベント</td>
+                                    <td>1～3万円</td>
+                                </tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
 
@@ -294,8 +348,8 @@
             </form>
 
             <div class="d-flex gap-2 mt-3">
-                <a href="{% if is_simplified %}{% url 'family_plan_simple' %}{% else %}{% url 'family_plan' %}{% endif %}?{{ request.GET.urlencode }}" class="btn btn-outline-secondary w-50 btn-sm">⬅ 家族計画へ</a>
-                <a href="{% if is_simplified %}{% url 'step1_simple' %}{% else %}{% url 'step1' %}{% endif %}" class="btn btn-outline-secondary w-50 btn-sm">⬅ 最初へ</a>
+                <a href="{% url url_family_plan %}?{{ request.GET.urlencode }}" class="btn btn-outline-secondary w-50 btn-sm">⬅ 家族計画へ</a>
+                <a href="{% url url_step1 %}" class="btn btn-outline-secondary w-50 btn-sm">⬅ 最初へ</a>
             </div>
         </div>
 
@@ -349,6 +403,20 @@
                     </div>
                 </div>
             </div>
+
+            <!-- 資産残高フィードバック（技術的障壁 mid / low で出し分け） -->
+            {% if asset_feedbacks %}
+            <div class="mb-3">
+                {% for fb in asset_feedbacks %}
+                <div class="alert {% if fb.kind == 'danger' %}alert-danger{% else %}alert-success{% endif %} shadow-sm mb-2" role="alert">
+                    <div class="fw-bold mb-1">
+                        {% if fb.kind == 'danger' %}⚠️ {% else %}💡 {% endif %}{{ fb.title }}
+                    </div>
+                    <div class="small mb-0">{{ fb.message }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
 
             <!-- 選択中のアクシデントに対する医療費・保険保障額の表示 -->
             {% if accident_coverage_details %}

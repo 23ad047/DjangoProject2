@@ -15,29 +15,84 @@ from .nisa_monte_carlo import run_nisa_mc_simulation
 VALID_BARRIERS = {"low", "mid"}
 VALID_MODES = {"full", "simple"}
 
+RE_AREA_FEEDBACK_SPECS = {
+    "A": {
+        "gross_yield": "4.0%",
+        "vacancy_range": "約1%〜6%（基準 3.0%）",
+        "rent_drop_range": "年0.1%〜0.6%（基準 0.3%）",
+        "loan_rate_range": "2.0%〜2.5%",
+    },
+    "B": {
+        "gross_yield": "5.0%",
+        "vacancy_range": "約2%〜9%（基準 5.0%）",
+        "rent_drop_range": "年0.2%〜0.9%（基準 0.5%）",
+        "loan_rate_range": "2.0%〜2.5%",
+    },
+    "C": {
+        "gross_yield": "6.0%",
+        "vacancy_range": "約3%〜12%（基準 7.0%）",
+        "rent_drop_range": "年0.2%〜0.9%（基準 0.5%）",
+        "loan_rate_range": "2.0%〜2.5%",
+    },
+    "D": {
+        "gross_yield": "7.0%",
+        "vacancy_range": "約4%〜15%（基準 9.0%）",
+        "rent_drop_range": "年0.3%〜1.2%（基準 0.7%）",
+        "loan_rate_range": "2.0%〜2.5%",
+    },
+    "E": {
+        "gross_yield": "8.5%",
+        "vacancy_range": "約7%〜20%（基準 13.0%）",
+        "rent_drop_range": "年0.4%〜1.4%（基準 0.8%）",
+        "loan_rate_range": "2.0%〜2.5%",
+    },
+    "F": {
+        "gross_yield": "12.0%",
+        "vacancy_range": "約12%〜30%（基準 20.0%）",
+        "rent_drop_range": "年0.5%〜1.8%（基準 1.0%）",
+        "loan_rate_range": "2.0%〜2.5%",
+    },
+}
 
-def _resolve_mode_from_request(request, default_mode=None):
-    """URLクエリ・default_mode・URLパス(/simple/...)から budget_mode を判定する"""
+
+def _resolve_route_name(base_name, is_low_barrier, is_simplified):
+    suffix = ""
+    if is_low_barrier:
+        suffix += "_low"
+    if is_simplified:
+        suffix += "_simple"
+    return f"{base_name}{suffix}"
+
+
+def _resolve_barrier_and_mode_from_request(request, default_barrier=None, default_mode=None):
+    """URLクエリ・default_barrier/default_mode・URLパス(/low/, /simple/)から barrier_level と budget_mode を判定する"""
+    raw_barrier = request.GET.get("barrier")
     raw_mode = request.GET.get("mode") or request.GET.get("ver")
     if raw_mode == "normal":
         raw_mode = "full"
-    if raw_mode in VALID_MODES:
-        return raw_mode
-
-    if default_mode in VALID_MODES:
-        return default_mode
 
     path_parts = [p for p in request.path.strip("/").split("/") if p]
-    if path_parts and path_parts[0] == "simple":
-        return "simple"
+    path_has_low = "low" in path_parts
+    path_has_simple = "simple" in path_parts
 
-    return None
+    barrier = raw_barrier if raw_barrier in VALID_BARRIERS else (
+        default_barrier if default_barrier in VALID_BARRIERS else (
+            "low" if path_has_low else None
+        )
+    )
+    mode = raw_mode if raw_mode in VALID_MODES else (
+        default_mode if default_mode in VALID_MODES else (
+            "simple" if path_has_simple else None
+        )
+    )
+    return barrier, mode
 
 
-def get_experiment_config(request, default_mode=None):
+def get_experiment_config(request, default_barrier=None, default_mode=None):
     """URLやクエリ (?barrier=low|mid&mode=full|simple) を読み取りセッションに保持して返す"""
-    barrier = request.GET.get("barrier")
-    mode = _resolve_mode_from_request(request, default_mode=default_mode)
+    barrier, mode = _resolve_barrier_and_mode_from_request(
+        request, default_barrier=default_barrier, default_mode=default_mode
+    )
 
     if barrier in VALID_BARRIERS:
         request.session["barrier_level"] = barrier
@@ -49,11 +104,23 @@ def get_experiment_config(request, default_mode=None):
     elif "budget_mode" not in request.session:
         request.session["budget_mode"] = "full"
 
+    barrier_level = request.session["barrier_level"]
     budget_mode = request.session["budget_mode"]
+    is_low_barrier = (barrier_level == "low")
+    is_simplified = (budget_mode == "simple")
+
     return {
-        "barrier_level": request.session["barrier_level"],
+        "barrier_level": barrier_level,
         "budget_mode": budget_mode,
-        "is_simplified": (budget_mode == "simple"),
+        "is_low_barrier": is_low_barrier,
+        "is_mid_barrier": (barrier_level == "mid"),
+        "is_simplified": is_simplified,
+        "url_step1": _resolve_route_name("step1", is_low_barrier, is_simplified),
+        "url_family_plan": _resolve_route_name("family_plan", is_low_barrier, is_simplified),
+        "url_dashboard": _resolve_route_name("dashboard", is_low_barrier, is_simplified),
+        "url_investment_plan": _resolve_route_name("investment_plan", is_low_barrier, is_simplified),
+        "url_real_estate_plan": _resolve_route_name("real_estate_plan", is_low_barrier, is_simplified),
+        "url_insurance_plan": _resolve_route_name("insurance_plan", is_low_barrier, is_simplified),
     }
 
 
@@ -74,6 +141,95 @@ def record_operation_log(request, event_name):
         event_name=event_name,
         path_and_query=full_path,
     )
+
+
+def _extract_age_ranges(ages, mask):
+    """mask が True となる連続年齢区間を ['25歳〜34歳', ...] の文字列リストにする"""
+    ranges = []
+    start = None
+    for age, flag in zip(ages, mask):
+        if flag and start is None:
+            start = age
+        elif not flag and start is not None:
+            end = age - 1
+            ranges.append(f"{start}歳" if start == end else f"{start}歳〜{end}歳")
+            start = None
+    if start is not None:
+        end = ages[-1]
+        ranges.append(f"{start}歳" if start == end else f"{start}歳〜{end}歳")
+    return ranges
+
+
+def _build_dashboard_asset_feedbacks(ages, assets, is_low_barrier, accidents, insurance_info):
+    """
+    技術的障壁レベル（mid / low）に応じた資産残高フィードバックを作成する。
+    ※ 余裕基準: 1,000万円以上 / 危ない基準: 70歳までで10万円未満
+    """
+    SURPLUS_THRESHOLD = 1000
+    DANGER_THRESHOLD = 10
+    DANGER_MAX_AGE = 70
+
+    surplus_mask = [a >= SURPLUS_THRESHOLD for a in assets]
+    danger_mask = [(age <= DANGER_MAX_AGE and a < DANGER_THRESHOLD) for age, a in zip(ages, assets)]
+
+    surplus_ranges = _extract_age_ranges(ages, surplus_mask)
+    danger_ranges = _extract_age_ranges(ages, danger_mask)
+
+    feedbacks = []
+
+    if surplus_ranges:
+        range_text = "、".join(surplus_ranges)
+        if is_low_barrier:
+            msg = f"{range_text}に資産に余裕があります。教養娯楽費に回してみてはどうでしょう？"
+        else:
+            msg = f"{range_text}に資産に余裕があります。"
+        feedbacks.append({
+            "kind": "surplus",
+            "title": "資産余裕のお知らせ",
+            "message": msg,
+        })
+
+    if danger_ranges:
+        range_text = "、".join(danger_ranges)
+        base_msg = f"{range_text}に資産が底をつく可能性があります。"
+        additions = []
+
+        has_acc1 = "ACCIDENT_DEATH_50" in accidents
+        has_acc2_or_3 = ("ACCIDENT_CANCER_45" in accidents) or ("ACCIDENT_DISABILITY_40" in accidents)
+
+        has_life = insurance_info.get("has_life_ins") == "true"
+        has_med = insurance_info.get("has_medical_ins") == "true"
+        has_dis = insurance_info.get("has_disability_ins") == "true"
+
+        if has_acc1:
+            if is_low_barrier:
+                if not has_life:
+                    additions.append(
+                        "死亡による本人の収入の消失が資産を圧迫しています。"
+                        "生命保険に加入して、保障費を得ましょう。"
+                        "また、不動産投資に資産を回しておくと、死亡後はローンが無くなり家賃収入だけを獲得できます。"
+                    )
+            else:
+                additions.append("死亡による本人の収入の消失が資産を圧迫しています。")
+
+        if has_acc2_or_3:
+            if is_low_barrier:
+                if not (has_med and has_dis):
+                    additions.append(
+                        "就業不能期間の収入減少が資産を圧迫しています。"
+                        "医療保険や就業不能保険に加入して、保障費を得ましょう。"
+                    )
+            else:
+                additions.append("就業不能期間の収入減少が資産を圧迫しています。")
+
+        full_msg = " ".join([base_msg] + additions)
+        feedbacks.append({
+            "kind": "danger",
+            "title": "資産減少・枯渇リスクの注意",
+            "message": full_msg,
+        })
+
+    return feedbacks
 
 
 # 画像に基づく年齢別月額保険料データテーブル（22歳〜55歳）
@@ -1156,23 +1312,22 @@ def _extract_exp_budgets(d, exp_phase_cfg):
     return budgets
 
 
-def step1_view(request, default_mode=None):
-    exp_config = get_experiment_config(request, default_mode=default_mode)
+def step1_view(request, default_barrier=None, default_mode=None):
+    exp_config = get_experiment_config(request, default_barrier=default_barrier, default_mode=default_mode)
     form = Step1Form(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         request.session['base_info'] = form.cleaned_data
         record_operation_log(request, 'step1_submit')
-        target_name = 'family_plan_simple' if exp_config['is_simplified'] else 'family_plan'
-        return redirect(target_name)
+        return redirect(exp_config['url_family_plan'])
     record_operation_log(request, 'step1_view')
     return render(request, 'simulation/step1.html', {'form': form, **exp_config})
 
 
-def family_plan_view(request, default_mode=None):
-    exp_config = get_experiment_config(request, default_mode=default_mode)
+def family_plan_view(request, default_barrier=None, default_mode=None):
+    exp_config = get_experiment_config(request, default_barrier=default_barrier, default_mode=default_mode)
     if 'base_info' not in request.session:
         record_operation_log(request, 'family_plan_redirect_step1')
-        return redirect('step1_simple' if exp_config['is_simplified'] else 'step1')
+        return redirect(exp_config['url_step1'])
     base_info = request.session.get('base_info', {})
     form = FamilyPlanForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
@@ -1188,17 +1343,17 @@ def family_plan_view(request, default_mode=None):
             family_data[f'child_univ_{i}'] = request.POST.get(f'child_univ_{i}', 'NATIONAL')
         request.session['family_info'] = family_data
         record_operation_log(request, 'family_plan_submit')
-        return redirect('dashboard_simple' if exp_config['is_simplified'] else 'dashboard')
+        return redirect(exp_config['url_dashboard'])
     record_operation_log(request, 'family_plan_view')
     return render(request, 'simulation/family_plan.html', {'form': form, 'base_info': base_info, **exp_config})
 
 
-def investment_plan_view(request, default_mode=None):
+def investment_plan_view(request, default_barrier=None, default_mode=None):
     """金融投資を設定し、その場でシミュレーション結果（5,000回ランダム利回り試算含む）を確認できる画面のビュー"""
-    exp_config = get_experiment_config(request, default_mode=default_mode)
+    exp_config = get_experiment_config(request, default_barrier=default_barrier, default_mode=default_mode)
     if 'base_info' not in request.session:
         record_operation_log(request, 'investment_plan_redirect_step1')
-        return redirect('step1_simple' if exp_config['is_simplified'] else 'step1')
+        return redirect(exp_config['url_step1'])
     base_info = request.session.get('base_info')
     family_info = request.session.get('family_info') or {}
 
@@ -1362,12 +1517,12 @@ def investment_plan_view(request, default_mode=None):
     return render(request, 'simulation/investment_plan.html', context)
 
 
-def real_estate_plan_view(request, default_mode=None):
+def real_estate_plan_view(request, default_barrier=None, default_mode=None):
     """不動産投資を設定し、金融投資結果に不動産投資結果がプラスされた5,000回モンテカルロ結果を確認できる画面のビュー"""
-    exp_config = get_experiment_config(request, default_mode=default_mode)
+    exp_config = get_experiment_config(request, default_barrier=default_barrier, default_mode=default_mode)
     if 'base_info' not in request.session:
         record_operation_log(request, 'real_estate_plan_redirect_step1')
-        return redirect('step1_simple' if exp_config['is_simplified'] else 'step1')
+        return redirect(exp_config['url_step1'])
     base_info = request.session.get('base_info')
     family_info = request.session.get('family_info') or {}
 
@@ -1462,8 +1617,12 @@ def real_estate_plan_view(request, default_mode=None):
         }
         request.session.modified = True
 
-    event_name = 'real_estate_plan_simulate' if 're_price' in request.GET else 'real_estate_plan_view'
+    is_re_calculated = ('re_price' in request.GET)
+    event_name = 'real_estate_plan_simulate' if is_re_calculated else 'real_estate_plan_view'
     record_operation_log(request, event_name)
+
+    selected_area_spec = RE_AREA_FEEDBACK_SPECS.get(bundle['re_area'], RE_AREA_FEEDBACK_SPECS['B'])
+    show_re_area_feedback = exp_config['is_low_barrier'] and is_re_calculated
 
     context = {
         **exp_config,
@@ -1472,6 +1631,8 @@ def real_estate_plan_view(request, default_mode=None):
         'invest_info': invest_info,
         'exp_budgets': exp_budgets,
         'area_label': bundle['area_label'],
+        'selected_area_spec': selected_area_spec,
+        'show_re_area_feedback': show_re_area_feedback,
         'ages': json.dumps(ages),
         'assets': json.dumps(bundle['mc_p50']),
         'mc_p10': json.dumps(bundle['mc_p10']),
@@ -1507,24 +1668,24 @@ def real_estate_plan_view(request, default_mode=None):
     return render(request, 'simulation/real_estate_plan.html', context)
 
 
-def insurance_plan_view(request, default_mode=None):
+def insurance_plan_view(request, default_barrier=None, default_mode=None):
     """保険条件を設定する独立画面のビュー"""
-    exp_config = get_experiment_config(request, default_mode=default_mode)
+    exp_config = get_experiment_config(request, default_barrier=default_barrier, default_mode=default_mode)
     if 'base_info' not in request.session:
         record_operation_log(request, 'insurance_plan_redirect_step1')
-        return redirect('step1_simple' if exp_config['is_simplified'] else 'step1')
+        return redirect(exp_config['url_step1'])
     base_info = request.session.get('base_info', {})
     record_operation_log(request, 'insurance_plan_view')
     return render(request, 'simulation/insurance_plan.html', {'base_info': base_info, **exp_config})
 
 
-def simulation_view(request, default_mode=None):
-    exp_config = get_experiment_config(request, default_mode=default_mode)
+def simulation_view(request, default_barrier=None, default_mode=None):
+    exp_config = get_experiment_config(request, default_barrier=default_barrier, default_mode=default_mode)
     base_info = request.session.get('base_info')
     family_info = request.session.get('family_info')
     if not base_info or not family_info:
         record_operation_log(request, 'dashboard_redirect_step1')
-        return redirect('step1_simple' if exp_config['is_simplified'] else 'step1')
+        return redirect(exp_config['url_step1'])
 
     try:
         invest_info = {
@@ -1786,6 +1947,14 @@ def simulation_view(request, default_mode=None):
         for a in ages
     ]
 
+    asset_feedbacks = _build_dashboard_asset_feedbacks(
+        ages=ages,
+        assets=assets,
+        is_low_barrier=exp_config['is_low_barrier'],
+        accidents=accidents,
+        insurance_info=insurance_info,
+    )
+
     if is_recalculating_budget:
         event_name = 'dashboard_budget_recalculate'
     elif should_apply_re:
@@ -1808,6 +1977,7 @@ def simulation_view(request, default_mode=None):
         'calc_med_monthly': round(calc_med_monthly),
         'calc_dis_monthly': round(calc_dis_monthly),
         'accident_coverage_details': accident_coverage_details,
+        'asset_feedbacks': asset_feedbacks,
         'ages': json.dumps(ages),
         'assets': json.dumps(assets), 'prev_assets': json.dumps(prev_assets),
         'mc_p10': json.dumps(mc_p10_list),
