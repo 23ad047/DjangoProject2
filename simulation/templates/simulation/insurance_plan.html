@@ -19,7 +19,10 @@
                     🛡️ 保険プランの詳細設定
                 </div>
                 <div class="card-body p-4">
-                    <form id="insuranceForm" method="get" action="{% url 'dashboard' %}">
+                    <form id="insuranceForm" method="get" action="{% url url_dashboard %}">
+
+                        <input type="hidden" name="barrier" value="{{ barrier_level }}">
+                        <input type="hidden" name="mode" value="{{ budget_mode }}">
 
                         <!-- 既存パラメータ（経験予算やアクシデント等も含む）をすべて引き継ぐためのコンテナ -->
                         <div id="hiddenInputs"></div>
@@ -90,14 +93,13 @@
                             </div>
                         </div>
 
-                        <!-- サーバー送信用の隠しフィールド -->
                         <input type="hidden" name="has_life_ins" id="has_life_ins" value="false">
                         <input type="hidden" name="has_medical_ins" id="has_medical_ins" value="false">
                         <input type="hidden" name="has_disability_ins" id="has_disability_ins" value="false">
 
                         <div class="d-grid gap-2 mt-4">
                             <button type="submit" class="btn btn-secondary btn-lg fw-bold">設定を反映してダッシュボードへ戻る 🔄</button>
-                            <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">キャンセルして戻る</a>
+                            <a href="{% url url_dashboard %}" id="cancelInsuranceBtn" class="btn btn-outline-secondary">キャンセルして戻る</a>
                         </div>
                     </form>
                 </div>
@@ -111,9 +113,8 @@ document.addEventListener("DOMContentLoaded", function() {
     const urlParams = new URLSearchParams(window.location.search);
     const hiddenContainer = document.getElementById('hiddenInputs');
 
-    // すべてのパラメータ（アクシデントや経験予算なども含む）を隠しフィールドとして引き継ぐ
     urlParams.forEach((val, key) => {
-        if (!['has_life_ins', 'life_ins_plan', 'life_ins_start_age', 'has_medical_ins', 'medical_ins_plan', 'medical_ins_start_age', 'has_disability_ins', 'disability_ins_start_age'].includes(key)) {
+        if (!['has_life_ins', 'life_ins_plan', 'life_ins_start_age', 'has_medical_ins', 'medical_ins_plan', 'medical_ins_start_age', 'has_disability_ins', 'disability_ins_start_age', 'barrier', 'mode'].includes(key)) {
             urlParams.getAll(key).forEach(v => {
                 const input = document.createElement('input');
                 input.type = 'hidden';
@@ -123,6 +124,15 @@ document.addEventListener("DOMContentLoaded", function() {
             });
         }
     });
+
+    const cancelBtn = document.getElementById('cancelInsuranceBtn');
+    if (cancelBtn) {
+        const backParams = new URLSearchParams(window.location.search);
+        backParams.set('barrier', '{{ barrier_level }}');
+        backParams.set('mode', '{{ budget_mode }}');
+        const q = backParams.toString();
+        cancelBtn.setAttribute('href', cancelBtn.getAttribute('href') + (q ? '?' + q : ''));
+    }
 
     function initToggle(checkId, hiddenId, containerId) {
         const check = document.getElementById(checkId);

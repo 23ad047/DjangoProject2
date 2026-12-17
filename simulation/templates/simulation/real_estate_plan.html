@@ -51,7 +51,6 @@
             color: #0369a1;
             font-weight: 700;
         }
-        /* 色別カスタムレジェンド */
         .grouped-legend {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -137,7 +136,6 @@
 <div class="container py-4">
     <div class="row justify-content-center">
         <div class="col-md-10">
-            <!-- 設定カード -->
             <div class="card mb-4">
                 <div class="card-body p-4">
                     <div class="d-flex align-items-center justify-content-center gap-2 mb-3">
@@ -153,7 +151,6 @@
                         </button>
                     </div>
 
-                    <!-- 「不動産投資とは？」説明（？ボタンで開閉） -->
                     <div class="collapse mb-4" id="helpRealEstateInvestment">
                         <div class="card card-body bg-light border">
                             <h6 class="fw-bold text-success mb-2">不動産投資とは？</h6>
@@ -174,18 +171,19 @@
 
                     <form method="get" action="" id="realEstateForm">
                         {% for key, value in request.GET.dict.items %}
-                            {% if key != 're_price' and key != 're_start_age' and key != 're_down_payment' and key != 're_loan_term' and key != 're_area' and key != 're_interest_rate' and key != 'accidents' and key != 're_apply' and key != 'investment_start_age' and key != 'investment_end_age' and key != 'monthly_investment' and key != 'nisa_yield' and key != 'exp_budget_phase1' and key != 'exp_budget_phase2' and key != 'exp_budget_phase3' and key != 'exp_budget_phase4' %}
+                            {% if key != 're_price' and key != 're_start_age' and key != 're_down_payment' and key != 're_loan_term' and key != 're_area' and key != 're_interest_rate' and key != 'accidents' and key != 're_apply' and key != 'investment_start_age' and key != 'investment_end_age' and key != 'monthly_investment' and key != 'nisa_yield' and key != 'exp_budget_phase1' and key != 'exp_budget_phase2' and key != 'exp_budget_phase3' and key != 'exp_budget_phase4' and key != 'barrier' and key != 'mode' %}
                                 <input type="hidden" name="{{ key }}" value="{{ value }}">
                             {% endif %}
                         {% endfor %}
 
-                        <!-- 金融投資関連のパラメータを確実に引き継ぐ -->
+                        <input type="hidden" name="barrier" value="{{ barrier_level }}">
+                        <input type="hidden" name="mode" value="{{ budget_mode }}">
+
                         <input type="hidden" name="investment_start_age" value="{{ request.GET.investment_start_age|default:'30' }}">
                         <input type="hidden" name="investment_end_age" value="{{ request.GET.investment_end_age|default:'60' }}">
                         <input type="hidden" name="monthly_investment" value="{{ request.GET.monthly_investment|default:'0.0' }}">
                         <input type="hidden" name="nisa_yield" value="{{ request.GET.nisa_yield|default:'0.0' }}">
 
-                        <!-- 経験予算のパラメータを確実に引き継ぐ隠しフィールド -->
                         <input type="hidden" name="exp_budget_phase1" value="{{ request.GET.exp_budget_phase1|default:'50' }}">
                         <input type="hidden" name="exp_budget_phase2" value="{{ request.GET.exp_budget_phase2|default:'30' }}">
                         <input type="hidden" name="exp_budget_phase3" value="{{ request.GET.exp_budget_phase3|default:'10' }}">
@@ -275,7 +273,6 @@
                 </div>
             </div>
 
-            <!-- 結果表示サマリーカード（総手取り額＆グラフ） -->
             <div class="card mb-4">
                 <div class="card-header bg-secondary text-white fw-bold">
                     📊 不動産投資 試算結果サマリー（エリア{{ invest_info.re_area }}{% if area_label %}：{{ area_label }}{% endif %}）
@@ -318,7 +315,6 @@
                     <div class="valuation-chart-container">
                         <canvas id="realEstateValuationChart"></canvas>
                     </div>
-                    <!-- 色ごとにまとめたカスタムレジェンド -->
                     <div id="valuationCustomLegend" class="grouped-legend" aria-label="グラフ凡例"></div>
                 </div>
             </div>
@@ -470,6 +466,8 @@
                         params.append(pair[0], pair[1]);
                     }
                 }
+                params.set('barrier', '{{ barrier_level }}');
+                params.set('mode', '{{ budget_mode }}');
                 params.set('re_apply', '1');
 
                 window.location.href = this.getAttribute('href') + '?' + params.toString();

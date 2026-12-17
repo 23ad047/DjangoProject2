@@ -168,6 +168,14 @@ def _extract_age_ranges(ages, mask):
     return ranges
 
 
+def _is_truthy_ins_flag(val):
+    if isinstance(val, bool):
+        return val
+    if val is None:
+        return False
+    return str(val).strip().lower() in {"true", "1", "yes", "on"}
+
+
 def _build_dashboard_asset_feedbacks(ages, assets, is_low_barrier, accidents, insurance_info):
     """
     技術的障壁レベル（mid / low）に応じた資産残高フィードバックを作成する。
@@ -202,35 +210,29 @@ def _build_dashboard_asset_feedbacks(ages, assets, is_low_barrier, accidents, in
         base_msg = f"{range_text}に資産が底をつく可能性があります。"
         additions = []
 
-        has_acc1 = "ACCIDENT_DEATH_50" in accidents
-        has_acc2_or_3 = ("ACCIDENT_CANCER_45" in accidents) or ("ACCIDENT_DISABILITY_40" in accidents)
+        accidents_set = set(accidents or [])
+        has_acc1 = "ACCIDENT_DEATH_50" in accidents_set
+        has_acc2_or_3 = ("ACCIDENT_CANCER_45" in accidents_set) or ("ACCIDENT_DISABILITY_40" in accidents_set)
 
-        has_life = str(insurance_info.get("has_life_ins", "false")).lower() == "true"
-        has_med = str(insurance_info.get("has_medical_ins", "false")).lower() == "true"
-        has_dis = str(insurance_info.get("has_disability_ins", "false")).lower() == "true"
+        ins = insurance_info or {}
+        has_life = _is_truthy_ins_flag(ins.get("has_life_ins", False))
+        has_med = _is_truthy_ins_flag(ins.get("has_medical_ins", False))
+        has_dis = _is_truthy_ins_flag(ins.get("has_disability_ins", False))
 
         if has_acc1:
-            if is_low_barrier:
-                if not has_life:
-                    additions.append(
-                        "死亡による本人の収入の消失が資産を圧迫しています。"
-                        "生命保険に加入して、保障費を得ましょう。"
-                        "また、不動産投資に資産を回しておくと、死亡後はローンが無くなり家賃収入だけを獲得できます。"
-                    )
-            else:
-                additions.append("死亡による本人の収入の消失が資産を圧迫しています。")
+            additions.append("死亡による本人の収入の消失が資産を圧迫しています。")
+            if is_low_barrier and not has_life:
+                additions.append(
+                    "生命保険に加入して、保障費を得ましょう。"
+                    "また、不動産投資に資産を回しておくと、死亡後はローンが無くなり家賃収入だけを獲得できます。"
+                )
 
         if has_acc2_or_3:
-            if is_low_barrier:
-                if not (has_med and has_dis):
-                    additions.append(
-                        "就業不能期間の収入減少が資産を圧迫しています。"
-                        "医療保険や就業不能保険に加入して、保障費を得ましょう。"
-                    )
-            else:
-                additions.append("就業不能期間の収入減少が資産を圧迫しています。")
+            additions.append("就業不能期間の収入減少が資産を圧迫しています。")
+            if is_low_barrier and not (has_med and has_dis):
+                additions.append("医療保険や就業不能保険に加入して、保障費を得ましょう。")
 
-        full_msg = " ".join([base_msg] + additions)
+        full_msg = "".join([base_msg] + additions)
         feedbacks.append({
             "kind": "danger",
             "title": "資産減少・枯渇リスクの注意",

@@ -40,7 +40,6 @@
                     </button>
                 </div>
                 <div class="card-body p-4">
-                    <!-- 「金融投資とは？」説明（？ボタンで開閉） -->
                     <div class="collapse mb-4" id="helpFinancialInvestment">
                         <div class="card card-body bg-light border">
                             <h6 class="fw-bold text-primary mb-2">金融投資とは？</h6>
@@ -59,7 +58,6 @@
                         </div>
                     </div>
 
-                    <!-- 設定フォーム -->
                     <form method="get" action="" id="investmentForm">
                         <div class="row g-3">
                             <div class="col-md-4">
@@ -76,12 +74,13 @@
                             </div>
                         </div>
 
-                        <!-- 選択中のアクシデント設定を維持するための隠しフィールド -->
+                        <input type="hidden" name="barrier" value="{{ barrier_level }}">
+                        <input type="hidden" name="mode" value="{{ budget_mode }}">
+
                         {% for acc in request.GET.getlist.accidents %}
                             <input type="hidden" name="accidents" value="{{ acc }}">
                         {% endfor %}
 
-                        <!-- 他のセクション（不動産や保険など）のパラメータを維持するための隠しフィールド -->
                         <input type="hidden" name="re_price" value="{{ invest_info.re_price|default:'0' }}">
                         <input type="hidden" name="re_start_age" value="{{ invest_info.re_start_age|default:'35' }}">
                         <input type="hidden" name="re_down_payment" value="{{ invest_info.re_down_payment|default:'0' }}">
@@ -100,10 +99,13 @@
                         <input type="hidden" name="exp_budget_phase1" value="{{ request.GET.exp_budget_phase1|default:'50' }}">
                         <input type="hidden" name="exp_budget_phase2" value="{{ request.GET.exp_budget_phase2|default:'30' }}">
                         <input type="hidden" name="exp_budget_phase3" value="{{ request.GET.exp_budget_phase3|default:'10' }}">
+                        {% if request.GET.exp_budget_phase4 %}
+                        <input type="hidden" name="exp_budget_phase4" value="{{ request.GET.exp_budget_phase4 }}">
+                        {% endif %}
 
                         <div class="d-flex gap-3 mt-4">
                             <button type="submit" id="submitBtn" class="btn btn-primary fw-bold px-4">設定を適用して試算する 🔄</button>
-                            <a href="{% url 'dashboard' %}" id="toDashboardBtn" class="btn btn-success fw-bold px-4">
+                            <a href="{% url url_dashboard %}" id="toDashboardBtn" class="btn btn-success fw-bold px-4">
                                 🌟 設定を保持してダッシュボードへ戻る ➡️
                             </a>
                         </div>
@@ -145,7 +147,6 @@
                         </div>
                     </div>
 
-                    <!-- グラフ1：金融資産残高の推移 -->
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <h6 class="fw-bold mb-0">🏦 金融資産残高の推移</h6>
                         <span class="badge bg-info text-dark">上位10%・中央値・下位10%</span>
@@ -159,7 +160,6 @@
 
                     <hr class="my-4">
 
-                    <!-- グラフ2（二段分割）：年間ごとの総利益（累計運用損益）の推移 -->
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <h6 class="fw-bold mb-0">💰 年間ごとの総利益の推移</h6>
                         <span class="badge bg-light text-dark border">累計ベース・二段表示</span>
@@ -168,7 +168,6 @@
                         累計運用損益の上位10%・中央値・下位10%を、積立期間と積立終了翌年〜100歳までの二段に分けて表示しています。下位10%が0万円を下回る区間は赤色で強調しています。
                     </p>
 
-                    <!-- 上段：積立開始年齢〜積立終了年齢 -->
                     <div class="mb-4">
                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                             <div class="fw-bold small text-secondary" id="stage1Title">
@@ -183,7 +182,6 @@
 
                     <hr class="my-4">
 
-                    <!-- 下段：積立終了の次の年〜100歳 -->
                     <div>
                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                             <div class="fw-bold small text-secondary" id="stage2Title">
@@ -332,6 +330,8 @@
             for (let pair of formData.entries()) {
                 params.append(pair[0], pair[1]);
             }
+            params.set('barrier', '{{ barrier_level }}');
+            params.set('mode', '{{ budget_mode }}');
             if (Array.isArray(mcP50) && mcP50.length > 0) {
                 params.set('mc_apply', '1');
                 params.set('mc_p50', JSON.stringify(mcP50));
