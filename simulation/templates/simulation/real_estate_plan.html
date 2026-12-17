@@ -174,7 +174,7 @@
 
                     <form method="get" action="" id="realEstateForm">
                         {% for key, value in request.GET.dict.items %}
-                            {% if key != 're_price' and key != 're_start_age' and key != 're_down_payment' and key != 're_loan_term' and key != 're_area' and key != 're_interest_rate' and key != 'accidents' and key != 're_apply' and key != 'investment_start_age' and key != 'investment_end_age' and key != 'monthly_investment' and key != 'nisa_yield' and key != 'exp_budget_phase1' and key != 'exp_budget_phase2' and key != 'exp_budget_phase3' %}
+                            {% if key != 're_price' and key != 're_start_age' and key != 're_down_payment' and key != 're_loan_term' and key != 're_area' and key != 're_interest_rate' and key != 'accidents' and key != 're_apply' and key != 'investment_start_age' and key != 'investment_end_age' and key != 'monthly_investment' and key != 'nisa_yield' and key != 'exp_budget_phase1' and key != 'exp_budget_phase2' and key != 'exp_budget_phase3' and key != 'exp_budget_phase4' %}
                                 <input type="hidden" name="{{ key }}" value="{{ value }}">
                             {% endif %}
                         {% endfor %}
@@ -189,6 +189,9 @@
                         <input type="hidden" name="exp_budget_phase1" value="{{ request.GET.exp_budget_phase1|default:'50' }}">
                         <input type="hidden" name="exp_budget_phase2" value="{{ request.GET.exp_budget_phase2|default:'30' }}">
                         <input type="hidden" name="exp_budget_phase3" value="{{ request.GET.exp_budget_phase3|default:'10' }}">
+                        {% if request.GET.exp_budget_phase4 %}
+                        <input type="hidden" name="exp_budget_phase4" value="{{ request.GET.exp_budget_phase4 }}">
+                        {% endif %}
 
                         <div class="row g-4 mb-4">
                             <div class="col-12">

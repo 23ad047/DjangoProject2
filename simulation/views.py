@@ -94,15 +94,23 @@ def get_experiment_config(request, default_barrier=None, default_mode=None):
         request, default_barrier=default_barrier, default_mode=default_mode
     )
 
+    session_changed = False
     if barrier in VALID_BARRIERS:
         request.session["barrier_level"] = barrier
+        session_changed = True
     elif "barrier_level" not in request.session:
         request.session["barrier_level"] = "mid"
+        session_changed = True
 
     if mode in VALID_MODES:
         request.session["budget_mode"] = mode
+        session_changed = True
     elif "budget_mode" not in request.session:
         request.session["budget_mode"] = "full"
+        session_changed = True
+
+    if session_changed:
+        request.session.modified = True
 
     barrier_level = request.session["barrier_level"]
     budget_mode = request.session["budget_mode"]
@@ -197,9 +205,9 @@ def _build_dashboard_asset_feedbacks(ages, assets, is_low_barrier, accidents, in
         has_acc1 = "ACCIDENT_DEATH_50" in accidents
         has_acc2_or_3 = ("ACCIDENT_CANCER_45" in accidents) or ("ACCIDENT_DISABILITY_40" in accidents)
 
-        has_life = insurance_info.get("has_life_ins") == "true"
-        has_med = insurance_info.get("has_medical_ins") == "true"
-        has_dis = insurance_info.get("has_disability_ins") == "true"
+        has_life = str(insurance_info.get("has_life_ins", "false")).lower() == "true"
+        has_med = str(insurance_info.get("has_medical_ins", "false")).lower() == "true"
+        has_dis = str(insurance_info.get("has_disability_ins", "false")).lower() == "true"
 
         if has_acc1:
             if is_low_barrier:
