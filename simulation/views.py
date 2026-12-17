@@ -729,7 +729,7 @@ def _build_re_mc_bundle(
 ):
     """指定された invest_info に基づき、不動産投資前の資産推移と、不動産投資合算後の5,000回MC分布を返す"""
     num_sim_years = len(ages)
-    re_area = invest_info['re_area'] if invest_info['re_area'] in AREA_MC_CONFIG else 'B'
+    re_area = invest_info['re_area'] if invest_info['re_area'] in AREA_MC_CONFIG else 'A'
     area_label = AREA_MC_CONFIG[re_area]['label']
 
     no_re_invest_info = dict(invest_info)
@@ -897,7 +897,7 @@ def run_simulation(base_info, family_info, d, strategy, accidents, exp_budgets, 
     re_price = float(invest_info.get('re_price', 0.0))
     re_start_age = int(invest_info.get('re_start_age', 35))
     re_loan_term = int(invest_info.get('re_loan_term', 30))
-    re_area = invest_info.get('re_area', 'B')
+    re_area = invest_info.get('re_area', 'A')
     re_interest_rate = 0.025
 
     area_params = {
@@ -908,7 +908,7 @@ def run_simulation(base_info, family_info, d, strategy, accidents, exp_budgets, 
         'E': {'yield': 0.085, 'vacancy': 0.13, 'rent_drop': 0.008},
         'F': {'yield': 0.120, 'vacancy': 0.20, 'rent_drop': 0.010},
     }
-    selected_area = area_params.get(re_area, area_params['B'])
+    selected_area = area_params.get(re_area, area_params['A'])
     gross_yield = selected_area['yield']
     vacancy_rate = selected_area['vacancy']
     rent_drop_rate = selected_area['rent_drop']
@@ -1377,13 +1377,13 @@ def investment_plan_view(request, default_barrier=None, default_mode=None):
             're_start_age': int(request.GET.get('re_start_age', 35)),
             're_down_payment': 0.0,
             're_loan_term': int(request.GET.get('re_loan_term', 30)),
-            're_area': request.GET.get('re_area', 'B'),
+            're_area': request.GET.get('re_area', 'A'),
         }
     except ValueError:
         invest_info = {
             'investment_start_age': 30, 'investment_end_age': 60,
             'monthly_investment': 0.0, 'nisa_yield': 0.0,
-            're_price': 0.0, 're_start_age': 35, 're_down_payment': 0.0, 're_loan_term': 30, 're_area': 'B',
+            're_price': 0.0, 're_start_age': 35, 're_down_payment': 0.0, 're_loan_term': 30, 're_area': 'A',
         }
 
     current_age = base_info.get('current_age', 25)
@@ -1546,13 +1546,13 @@ def real_estate_plan_view(request, default_barrier=None, default_mode=None):
             're_start_age': int(request.GET.get('re_start_age', 35)),
             're_down_payment': 0.0,
             're_loan_term': int(request.GET.get('re_loan_term', 30)),
-            're_area': request.GET.get('re_area', 'B'),
+            're_area': request.GET.get('re_area', 'A'),
         }
     except ValueError:
         invest_info = {
             'investment_start_age': 30, 'investment_end_age': 60,
             'monthly_investment': 0.0, 'nisa_yield': 0.0,
-            're_price': 0.0, 're_start_age': 35, 're_down_payment': 0.0, 're_loan_term': 30, 're_area': 'B',
+            're_price': 0.0, 're_start_age': 35, 're_down_payment': 0.0, 're_loan_term': 30, 're_area': 'A',
         }
 
     current_age = base_info.get('current_age', 25)
@@ -1631,8 +1631,8 @@ def real_estate_plan_view(request, default_barrier=None, default_mode=None):
     event_name = 'real_estate_plan_simulate' if is_re_calculated else 'real_estate_plan_view'
     record_operation_log(request, event_name)
 
-    selected_area_spec = RE_AREA_FEEDBACK_SPECS.get(bundle['re_area'], RE_AREA_FEEDBACK_SPECS['B'])
-    show_re_area_feedback = exp_config['is_low_barrier'] and is_re_calculated
+    selected_area_spec = RE_AREA_FEEDBACK_SPECS.get(bundle['re_area'], RE_AREA_FEEDBACK_SPECS['A'])
+    show_re_area_feedback = exp_config['is_low_barrier']
 
     context = {
         **exp_config,
@@ -1707,13 +1707,13 @@ def simulation_view(request, default_barrier=None, default_mode=None):
             're_start_age': int(request.GET.get('re_start_age', 35)),
             're_down_payment': 0.0,
             're_loan_term': int(request.GET.get('re_loan_term', 30)),
-            're_area': request.GET.get('re_area', 'B'),
+            're_area': request.GET.get('re_area', 'A'),
         }
     except ValueError:
         invest_info = {
             'investment_start_age': 30, 'investment_end_age': 60,
             'monthly_investment': 0.0, 'nisa_yield': 0.0,
-            're_price': 0.0, 're_start_age': 35, 're_down_payment': 0.0, 're_loan_term': 30, 're_area': 'B',
+            're_price': 0.0, 're_start_age': 35, 're_down_payment': 0.0, 're_loan_term': 30, 're_area': 'A',
         }
 
     current_age = base_info.get('current_age', 25)

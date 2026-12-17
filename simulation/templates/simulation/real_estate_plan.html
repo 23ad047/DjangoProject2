@@ -195,8 +195,8 @@
                             <div class="col-12">
                                 <label for="re_area" class="form-label fw-bold text-secondary">📍 物件の投資エリア</label>
                                 <select class="form-select form-select-lg" id="re_area" name="re_area">
-                                    <option value="A" {% if invest_info.re_area == 'A' %}selected{% endif %}>A：都心・中核</option>
-                                    <option value="B" {% if invest_info.re_area == 'B' or not invest_info.re_area %}selected{% endif %}>B：主要都市</option>
+                                    <option value="A" {% if invest_info.re_area == 'A' or not invest_info.re_area %}selected{% endif %}>A：都心・中核</option>
+                                    <option value="B" {% if invest_info.re_area == 'B' %}selected{% endif %}>B：主要都市</option>
                                     <option value="C" {% if invest_info.re_area == 'C' %}selected{% endif %}>C：準主要</option>
                                     <option value="D" {% if invest_info.re_area == 'D' %}selected{% endif %}>D：地方中核</option>
                                     <option value="E" {% if invest_info.re_area == 'E' %}selected{% endif %}>E：地方</option>
@@ -246,26 +246,26 @@
                     </form>
 
                     {% if show_re_area_feedback %}
-                    <div class="alert alert-info border-info shadow-sm mt-4 mb-0" role="region" aria-label="選択エリアのパラメータ詳細">
-                        <div class="fw-bold mb-2">
+                    <div id="re-area-feedback-card" class="alert alert-info border-info shadow-sm mt-4 mb-0" role="region" aria-label="選択エリアのパラメータ詳細">
+                        <div id="re-area-feedback-title" class="fw-bold mb-2">
                             📍 選択エリア（エリア{{ invest_info.re_area }}{% if area_label %}：{{ area_label }}{% endif %}）の前提条件
                         </div>
                         <ul class="list-group list-group-flush small rounded">
                             <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
                                 <span class="fw-bold text-secondary">表面利回り</span>
-                                <span class="fw-bold text-dark">{{ selected_area_spec.gross_yield }}</span>
+                                <span id="re-spec-gross-yield" class="fw-bold text-dark">{{ selected_area_spec.gross_yield }}</span>
                             </li>
                             <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
                                 <span class="fw-bold text-secondary">空室率の範囲</span>
-                                <span class="fw-bold text-dark">{{ selected_area_spec.vacancy_range }}</span>
+                                <span id="re-spec-vacancy-range" class="fw-bold text-dark">{{ selected_area_spec.vacancy_range }}</span>
                             </li>
                             <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
                                 <span class="fw-bold text-secondary">家賃下落率の範囲</span>
-                                <span class="fw-bold text-dark">{{ selected_area_spec.rent_drop_range }}</span>
+                                <span id="re-spec-rent-drop-range" class="fw-bold text-dark">{{ selected_area_spec.rent_drop_range }}</span>
                             </li>
                             <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
                                 <span class="fw-bold text-secondary">ローン金利の範囲</span>
-                                <span class="fw-bold text-dark">{{ selected_area_spec.loan_rate_range }}</span>
+                                <span id="re-spec-loan-rate-range" class="fw-bold text-dark">{{ selected_area_spec.loan_rate_range }}</span>
                             </li>
                         </ul>
                     </div>
@@ -323,6 +323,51 @@
 </div>
 
 <script>
+    const RE_AREA_DETAILS = {
+        A: {
+            label: "都心・中核",
+            gross_yield: "4.0%",
+            vacancy_range: "約1%〜6%（基準 3.0%）",
+            rent_drop_range: "年0.1%〜0.6%（基準 0.3%）",
+            loan_rate_range: "2.0%〜2.5%"
+        },
+        B: {
+            label: "主要都市",
+            gross_yield: "5.0%",
+            vacancy_range: "約2%〜9%（基準 5.0%）",
+            rent_drop_range: "年0.2%〜0.9%（基準 0.5%）",
+            loan_rate_range: "2.0%〜2.5%"
+        },
+        C: {
+            label: "準主要",
+            gross_yield: "6.0%",
+            vacancy_range: "約3%〜12%（基準 7.0%）",
+            rent_drop_range: "年0.2%〜0.9%（基準 0.5%）",
+            loan_rate_range: "2.0%〜2.5%"
+        },
+        D: {
+            label: "地方中核",
+            gross_yield: "7.0%",
+            vacancy_range: "約4%〜15%（基準 9.0%）",
+            rent_drop_range: "年0.3%〜1.2%（基準 0.7%）",
+            loan_rate_range: "2.0%〜2.5%"
+        },
+        E: {
+            label: "地方",
+            gross_yield: "8.5%",
+            vacancy_range: "約7%〜20%（基準 13.0%）",
+            rent_drop_range: "年0.4%〜1.4%（基準 0.8%）",
+            loan_rate_range: "2.0%〜2.5%"
+        },
+        F: {
+            label: "過疎",
+            gross_yield: "12.0%",
+            vacancy_range: "約12%〜30%（基準 20.0%）",
+            rent_drop_range: "年0.5%〜1.8%（基準 1.0%）",
+            loan_rate_range: "2.0%〜2.5%"
+        }
+    };
+
     const LINE_LEGEND_CONFIG = {
         position: 'bottom',
         labels: {
@@ -351,15 +396,30 @@
         });
     }
 
-    function updateAreaGuideHighlight() {
+    function updateAreaGuideAndFeedback() {
         const areaSelect = document.getElementById('re_area');
-        const guideItems = document.querySelectorAll('#re-area-guide-list li');
-        if (!areaSelect || !guideItems.length) return;
+        if (!areaSelect) return;
 
-        const selectedArea = areaSelect.value;
+        const selectedArea = areaSelect.value || 'A';
+        const guideItems = document.querySelectorAll('#re-area-guide-list li');
         guideItems.forEach((item) => {
             item.classList.toggle('is-active', item.dataset.area === selectedArea);
         });
+
+        const spec = RE_AREA_DETAILS[selectedArea] || RE_AREA_DETAILS.A;
+        const titleEl = document.getElementById('re-area-feedback-title');
+        const yieldEl = document.getElementById('re-spec-gross-yield');
+        const vacancyEl = document.getElementById('re-spec-vacancy-range');
+        const rentDropEl = document.getElementById('re-spec-rent-drop-range');
+        const loanRateEl = document.getElementById('re-spec-loan-rate-range');
+
+        if (titleEl) {
+            titleEl.textContent = `📍 選択エリア（エリア${selectedArea}：${spec.label}）の前提条件`;
+        }
+        if (yieldEl) yieldEl.textContent = spec.gross_yield;
+        if (vacancyEl) vacancyEl.textContent = spec.vacancy_range;
+        if (rentDropEl) rentDropEl.textContent = spec.rent_drop_range;
+        if (loanRateEl) loanRateEl.textContent = spec.loan_rate_range;
     }
 
     function renderGroupedValuationLegend(chart, containerId, groups) {
@@ -438,9 +498,9 @@
         const form = document.getElementById('realEstateForm');
         const areaSelect = document.getElementById('re_area');
 
-        updateAreaGuideHighlight();
+        updateAreaGuideAndFeedback();
         if (areaSelect) {
-            areaSelect.addEventListener('change', updateAreaGuideHighlight);
+            areaSelect.addEventListener('change', updateAreaGuideAndFeedback);
         }
 
         syncAccidentsToForm(form, urlParams);
